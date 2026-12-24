@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TabShelf（タブシェルフ） - ビジュアル・タブ保管庫</title>
+
+  <!-- PWA向けメタタグ（そのまま index.html として公開可能） -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#4F46E5" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -11,13 +13,6 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="TabShelf" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-
-  <!-- PWA向けメタタグ -->
-  <meta name="theme-color" content="#4F46E5" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="TabShelf" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234F46E5'/%3E%3Crect x='14' y='16' width='36' height='10' rx='3' fill='%23FFFFFF'/%3E%3Crect x='14' y='30' width='26' height='8' rx='3' fill='%23C7D2FE'/%3E%3Crect x='14' y='42' width='36' height='8' rx='3' fill='%23818CF8'/%3E%3C/svg%3E" />
 
   <!-- Google Fonts (Inter + Noto Sans JP) -->
@@ -47,7 +42,6 @@
     body {
       font-family: 'Inter', 'Noto Sans JP', sans-serif;
     }
-    /* カスタムスクロールバー */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -70,7 +64,11 @@
     }
     .drag-over-folder {
       outline: 2px dashed #4F46E5;
-      background-color: rgba(79, 70, 229, 0.12) !important;
+      background-color: rgba(79, 70, 229, 0.14) !important;
+    }
+    .drag-over-person {
+      outline: 2px dashed #D97706;
+      background-color: rgba(245, 158, 11, 0.14) !important;
     }
   </style>
 </head>
@@ -113,33 +111,68 @@
       </div>
 
       <!-- スクロール可能なナビゲーション領域 -->
-      <div class="flex-1 overflow-y-auto px-3 pb-4 space-y-6">
+      <div class="flex-1 overflow-y-auto px-3 pb-6 space-y-5">
         <!-- スマートビュー -->
         <div>
           <p class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">スマートビュー</p>
           <nav id="smart-views-nav" class="space-y-1"></nav>
         </div>
 
-        <!-- マイフォルダ -->
+        <!-- ★ 人物・有名人フォルダ専用セクション -->
+        <div>
+          <div class="px-2 mb-2 flex items-center justify-between gap-1">
+            <button onclick="togglePeopleSection()" class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 hover:opacity-80 transition">
+              <i id="people-section-chevron" class="fa-solid fa-chevron-down text-[9px] transition-transform"></i>
+              <span>🌟 人物・有名人</span>
+            </button>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openPersonScanModal()" class="px-2 py-0.5 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/50 dark:hover:bg-amber-800/70 text-amber-800 dark:text-amber-300 text-[10px] font-bold flex items-center gap-1 transition" title="人物特集を一括スキャン＆自動フォルダ分け">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> 自動仕分け
+              </button>
+              <button onclick="openPersonModal()" class="text-xs text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-0.5" title="新規人物フォルダ作成">
+                <i class="fa-solid fa-user-plus text-[11px]"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="people-section-body" class="space-y-1.5">
+            <!-- 人物フォルダ内検索 -->
+            <div class="px-1">
+              <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px]"></i>
+                <input
+                  type="text"
+                  id="people-filter-input"
+                  placeholder="人物・別名で絞り込み..."
+                  oninput="handlePeopleFilter(this.value)"
+                  class="w-full pl-7 pr-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+                />
+              </div>
+            </div>
+            <nav id="people-nav" class="space-y-1"></nav>
+          </div>
+        </div>
+
+        <!-- マイフォルダ（ジャンル別） -->
         <div>
           <div class="px-3 mb-2 flex items-center justify-between">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">マイフォルダ</p>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">マイフォルダ（ジャンル）</p>
             <button onclick="openFolderModal()" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1" title="新規フォルダ作成">
               <i class="fa-solid fa-folder-plus"></i> 新規
             </button>
           </div>
           <nav id="folders-nav" class="space-y-1"></nav>
           <p class="px-3 mt-2 text-[10px] text-slate-400 dark:text-slate-500 hidden lg:block">
-            <i class="fa-regular fa-hand-pointer mr-1"></i>カードをフォルダへドラッグで移動可
+            <i class="fa-regular fa-hand-pointer mr-1"></i>カードをフォルダ／人物へドラッグ移動可
           </p>
         </div>
       </div>
 
       <!-- サイドバー下部ツール -->
       <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 shrink-0 bg-slate-50/70 dark:bg-slate-900/70">
-        <button onclick="openRulesModal()" class="w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center gap-2.5 transition">
-          <i class="fa-solid fa-wand-magic-sparkles w-4 text-center text-indigo-500"></i>
-          <span>自動振り分けルール</span>
+        <button onclick="openRulesModal('genre')" class="w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center gap-2.5 transition">
+          <i class="fa-solid fa-sliders w-4 text-center text-indigo-500"></i>
+          <span>自動振り分け・人物設定</span>
         </button>
         <div class="grid grid-cols-2 gap-1.5">
           <button onclick="exportJSON()" class="px-2.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 transition" title="JSON書き出し">
@@ -159,8 +192,8 @@
     <div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
 
       <!-- トップヘッダー -->
-      <header class="h-16 px-4 lg:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 z-20">
-        <div class="flex items-center gap-3 flex-1 min-w-0">
+      <header class="h-16 px-4 lg:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 sm:gap-3 shrink-0 z-20">
+        <div class="flex items-center gap-2.5 flex-1 min-w-0">
           <!-- モバイルメニューボタン -->
           <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="メニューを開く">
             <i class="fa-solid fa-bars text-lg"></i>
@@ -172,7 +205,7 @@
             <input
               type="text"
               id="search-input"
-              placeholder="タイトル・メモ・タグ・URLを検索..."
+              placeholder="タイトル・人物名・メモ・タグ・URL検索..."
               class="w-full pl-10 pr-9 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-sm outline-none transition"
               oninput="handleSearch(this.value)"
             />
@@ -183,17 +216,28 @@
         </div>
 
         <!-- ヘッダー右側アクション -->
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- ★ 人物自動仕分けクイックボタン -->
+          <button
+            onclick="openPersonScanModal()"
+            class="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition"
+            title="芸能人・有名人の特集ページを一括スキャン＆自動フォルダ分け"
+          >
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span class="hidden md:inline">人物を自動仕分け</span>
+            <span class="md:hidden">人物仕分け</span>
+          </button>
+
           <!-- リンク切れチェックボタン（ドロップダウン付き） -->
           <div class="relative">
             <button
               id="link-check-menu-btn"
               onclick="toggleLinkCheckMenu(event)"
-              class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 text-xs sm:text-sm font-semibold flex items-center gap-2 transition"
+              class="px-2.5 sm:px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition"
             >
               <i class="fa-solid fa-link-slash"></i>
-              <span class="hidden sm:inline">リンク切れチェック</span>
-              <span class="sm:hidden">生存確認</span>
+              <span class="hidden md:inline">リンク切れチェック</span>
+              <span class="md:hidden">生存確認</span>
               <i class="fa-solid fa-chevron-down text-[10px] opacity-70"></i>
             </button>
             <!-- ドロップダウンメニュー -->
@@ -248,17 +292,18 @@
         </div>
       </div>
 
-      <!-- サブツールバー（現在のビュー名・並び替え・表示切替・一括整理・まとめて開く） -->
+      <!-- サブツールバー -->
       <div class="px-4 lg:px-6 py-3 bg-slate-50/90 dark:bg-slate-950/90 border-b border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div class="flex items-center gap-2.5 min-w-0">
           <span id="current-view-icon" class="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-            <i class="fa-solid fa-inbox"></i>
+            <i class="fa-solid fa-layer-group"></i>
           </span>
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <h2 id="current-view-title" class="font-bold text-base sm:text-lg truncate">Inbox（未整理）</h2>
+              <h2 id="current-view-title" class="font-bold text-base sm:text-lg truncate">すべてのサイト</h2>
               <span id="current-view-count" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
             </div>
+            <p id="current-view-sub" class="text-[11px] text-slate-400 truncate hidden"></p>
           </div>
         </div>
 
@@ -279,6 +324,7 @@
           <select id="sort-select" onchange="handleSortChange(this.value)" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium outline-none cursor-pointer">
             <option value="newest">新着順</option>
             <option value="oldest">古い順</option>
+            <option value="person">人物名順</option>
             <option value="domain">ドメイン順</option>
             <option value="title">タイトル順</option>
           </select>
@@ -295,7 +341,7 @@
         </div>
       </div>
 
-      <!-- 一括整理モード用アクションバー -->
+      <!-- 一括整理モード用アクションバー（ジャンル移動＋人物設定＋アーカイブ＋削除） -->
       <div id="bulk-action-bar" class="hidden px-4 lg:px-6 py-2.5 bg-indigo-50 dark:bg-indigo-950/60 border-b border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-3 text-xs sm:text-sm font-medium text-indigo-900 dark:text-indigo-200">
           <span id="bulk-selected-count">0件選択中</span>
@@ -303,18 +349,26 @@
           <button onclick="clearBulkSelection()" class="text-xs underline hover:text-indigo-600">解除</button>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <select id="bulk-move-folder-select" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-xs outline-none"></select>
-          <button onclick="bulkMoveSelected()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition">移動</button>
-          <button onclick="bulkArchiveSelected()" class="px-3 py-1.5 rounded-xl bg-slate-600 hover:bg-slate-700 text-white text-xs font-medium transition">アーカイブ</button>
-          <button onclick="bulkDeleteSelected()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition">削除</button>
+          <!-- ジャンル移動 -->
+          <div class="flex items-center gap-1">
+            <select id="bulk-move-folder-select" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-xs outline-none"></select>
+            <button onclick="bulkMoveSelected()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition">移動</button>
+          </div>
+          <!-- 人物一括設定 -->
+          <div class="flex items-center gap-1">
+            <select id="bulk-assign-person-select" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-xs outline-none"></select>
+            <button onclick="bulkAssignPerson()" class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium transition">人物付与</button>
+          </div>
+          <button onclick="bulkArchiveSelected()" class="px-2.5 py-1.5 rounded-xl bg-slate-600 hover:bg-slate-700 text-white text-xs font-medium transition">アーカイブ</button>
+          <button onclick="bulkDeleteSelected()" class="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition">削除</button>
         </div>
       </div>
 
-      <!-- メインスクロールエリア -->
-      <main class="flex-1 overflow-y-auto p-4 lg:p-6">
+      <!-- メインスクロールエリア（スマホ下部余白 pb-24 を十分に確保） -->
+      <main class="flex-1 overflow-y-auto p-4 lg:p-6 pb-24">
         <div class="max-w-7xl mx-auto space-y-5">
 
-          <!-- リンク切れ警告バナー（リンク切れ・要確認ビュー、または件数がある場合に案内） -->
+          <!-- リンク切れ警告バナー -->
           <div id="broken-warning-banner" class="hidden p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-start gap-3">
               <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
@@ -369,7 +423,7 @@
         <div>
           <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">URL <span class="text-rose-500">*</span></label>
           <div class="flex gap-2">
-            <input type="url" id="item-url-input" required placeholder="https://example.com/..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" onblur="autoSuggestFolderFromUrl()" />
+            <input type="url" id="item-url-input" required placeholder="https://example.com/..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" onblur="autoSuggestFromFormInputs()" />
             <button type="button" id="fetch-meta-btn" onclick="fetchMetadataForForm()" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-xs font-semibold shrink-0 flex items-center gap-1.5 transition">
               <i class="fa-solid fa-wand-magic-sparkles"></i>
               <span>自動取得</span>
@@ -381,20 +435,41 @@
         <!-- タイトル -->
         <div>
           <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">タイトル</label>
-          <input type="text" id="item-title-input" placeholder="ページのタイトル（空欄ならURLから設定）" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" />
+          <input type="text" id="item-title-input" placeholder="ページのタイトル（空欄ならURLから設定）" oninput="autoSuggestFromFormInputs()" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" />
         </div>
 
-        <!-- フォルダ選択 -->
+        <!-- ★ 人物特集 自動検出提案バナー -->
+        <div id="person-detect-banner" class="hidden p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+              <i class="fa-solid fa-sparkles"></i>
+              <span id="person-detect-text">人物特集を検出しました</span>
+            </div>
+            <p id="person-detect-sub" class="text-[11px] text-amber-700/80 dark:text-amber-400/80 mt-0.5 truncate"></p>
+          </div>
+          <button type="button" id="person-detect-apply-btn" onclick="applyDetectedPersonToForm()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0 transition">
+            採用する
+          </button>
+        </div>
+
+        <!-- ジャンルフォルダ選択 -->
         <div>
-          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">保存先フォルダ</label>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">保存先ジャンルフォルダ</label>
           <select id="item-folder-select" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500"></select>
+        </div>
+
+        <!-- ★ 人物・有名人フォルダ紐付け（複数可＋新規作成可） -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">🌟 人物・有名人フォルダ（複数選択・新規入力可）</label>
+          <div id="item-people-picker" class="flex flex-wrap gap-1.5 mb-2"></div>
+          <input type="text" id="item-new-people-input" placeholder="新しい人物名を追加（カンマ区切り例: 新垣結衣, 菅田将暉）" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-amber-500" />
         </div>
 
         <!-- 用件タグ（ワンタップ選択） -->
         <div>
           <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">用件タグ（ワンタップ選択）</label>
           <div id="preset-tags-container" class="flex flex-wrap gap-1.5 mb-2"></div>
-          <input type="text" id="item-tags-input" placeholder="カンマ区切りで自由入力（例: 比較検討, デザイン）" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-indigo-500" />
+          <input type="text" id="item-tags-input" placeholder="カンマ区切りで自由入力（例: 推し活, 比較検討）" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-indigo-500" />
         </div>
 
         <!-- 一言メモ・概要 -->
@@ -440,13 +515,17 @@
       </div>
       <div class="p-5 space-y-4">
         <p class="text-xs text-slate-500 dark:text-slate-400">
-          開いているタブのURLを改行区切りで貼り付けてください。ドメインルールに応じて自動でフォルダ振り分け＆メタ情報を取得します。
+          開いているタブのURLを改行区切りで貼り付けてください。ジャンル振り分けと人物特集ページの自動判別を行います。
         </p>
-        <textarea id="bulk-urls-textarea" rows="6" placeholder="https://www.amazon.co.jp/...&#10;https://www.youtube.com/watch?v=...&#10;https://github.com/..." class="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:border-indigo-500"></textarea>
-        <div class="flex items-center justify-between">
+        <textarea id="bulk-urls-textarea" rows="6" placeholder="https://www.amazon.co.jp/...&#10;https://ja.wikipedia.org/wiki/大谷翔平&#10;https://natalie.mu/music/..." class="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:border-indigo-500"></textarea>
+        <div class="space-y-2">
           <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
             <input type="checkbox" id="bulk-fetch-meta-checkbox" checked class="rounded text-indigo-600" />
             <span>タイトル・OGP画像を自動取得する</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+            <input type="checkbox" id="bulk-auto-person-checkbox" checked class="rounded text-amber-600" />
+            <span>🌟 人物特集を検出したら人物フォルダを自動作成して振り分ける</span>
           </label>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -457,11 +536,11 @@
     </div>
   </div>
 
-  <!-- 3. フォルダ作成・編集モーダル -->
+  <!-- 3. ジャンルフォルダ作成・編集モーダル -->
   <div id="folder-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <h3 id="folder-modal-title" class="font-bold text-base">新規フォルダ作成</h3>
+        <h3 id="folder-modal-title" class="font-bold text-base">新規ジャンルフォルダ作成</h3>
         <button onclick="closeModal('folder-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
           <i class="fa-solid fa-xmark"></i>
         </button>
@@ -470,7 +549,7 @@
         <input type="hidden" id="folder-id-input" />
         <div>
           <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">フォルダ名 <span class="text-rose-500">*</span></label>
-          <input type="text" id="folder-name-input" required placeholder="例: 買い物、技術記事、旅行" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" />
+          <input type="text" id="folder-name-input" required placeholder="例: 買い物、技術記事、エンタメ" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">アイコン</label>
@@ -488,17 +567,119 @@
     </div>
   </div>
 
-  <!-- 4. 自動振り分けルールモーダル -->
+  <!-- 4. ★ 人物・有名人フォルダ作成・編集モーダル -->
+  <div id="person-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-amber-50/50 dark:bg-amber-950/20">
+        <h3 id="person-modal-title" class="font-bold text-base">🌟 人物・有名人フォルダ作成</h3>
+        <button onclick="closeModal('person-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form onsubmit="handleSavePerson(event)" class="p-5 space-y-4">
+        <input type="hidden" id="person-id-input" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">人物名 <span class="text-rose-500">*</span></label>
+          <input type="text" id="person-name-input" required placeholder="例: 大谷翔平、新垣結衣、米津玄師" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">別名・愛称・英語表記（カンマ区切り）</label>
+          <input type="text" id="person-aliases-input" placeholder="例: Shohei Ohtani, オオタニサン" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-amber-500" />
+          <p class="text-[11px] text-slate-400 mt-1">登録しておくと、今後の特集ページ自動判定で確実にヒットします。</p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">カテゴリ</label>
+          <div id="person-category-picker" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">カラー</label>
+          <div id="person-color-picker" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('person-modal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">キャンセル</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold transition">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. ★ 人物特集 一括スキャン＆自動フォルダ分けモーダル -->
+  <div id="person-scan-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-amber-50/70 dark:bg-amber-950/30">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">✨ 人物特集 一括スキャン＆自動フォルダ分け</h3>
+            <p id="person-scan-subtitle" class="text-xs text-slate-500 dark:text-slate-400">タイトル・URL・メモから芸能人・有名人の特集ページを自動検出します</p>
+          </div>
+        </div>
+        <button onclick="closeModal('person-scan-modal')" class="p-2 rounded-lg text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- スキャン対象切替バー -->
+      <div class="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs">
+          <label class="flex items-center gap-1.5 cursor-pointer font-medium">
+            <input type="radio" name="scan-scope" value="unassigned" checked onchange="runPersonScan()" class="text-amber-600" />
+            <span>人物未分類のみスキャン</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer font-medium ml-2">
+            <input type="radio" name="scan-scope" value="all" onchange="runPersonScan()" class="text-amber-600" />
+            <span>すべてのサイトを再スキャン</span>
+          </label>
+        </div>
+        <button onclick="runPersonScan()" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 transition">
+          <i class="fa-solid fa-rotate mr-1"></i>再スキャン
+        </button>
+      </div>
+
+      <!-- スキャン結果リスト -->
+      <div id="person-scan-results" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+
+      <!-- フッター -->
+      <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
+        <span class="text-xs text-slate-500 dark:text-slate-400">
+          <i class="fa-solid fa-shield-halved text-emerald-500 mr-1"></i>適用後も「元に戻す」で直前の状態に戻せます
+        </span>
+        <div class="flex items-center gap-2">
+          <button onclick="closeModal('person-scan-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">閉じる</button>
+          <button id="apply-person-scan-btn" onclick="applyPersonScanResults()" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-check"></i>
+            <span>選択した振り分けを一括適用</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. 自動振り分け・人物設定モーダル（タブ切替） -->
   <div id="rules-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <h3 class="font-bold text-base"><i class="fa-solid fa-wand-magic-sparkles text-indigo-500 mr-2"></i>自動振り分けルール</h3>
+        <h3 class="font-bold text-base"><i class="fa-solid fa-sliders text-indigo-500 mr-2"></i>自動振り分け・人物設定</h3>
         <button onclick="closeModal('rules-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
-      <div class="p-5 overflow-y-auto space-y-4">
-        <p class="text-xs text-slate-500 dark:text-slate-400">URLやタイトルに指定のキーワードが含まれると、追加時に自動でフォルダが選択されます。</p>
+
+      <!-- タブヘッダー -->
+      <div class="px-5 pt-3 border-b border-slate-200 dark:border-slate-800 flex gap-2">
+        <button id="rules-tab-genre" onclick="switchRulesTab('genre')" class="px-3.5 py-2 text-xs font-bold border-b-2 border-indigo-600 text-indigo-600 dark:text-indigo-400 transition">
+          ジャンル自動振り分け
+        </button>
+        <button id="rules-tab-person" onclick="switchRulesTab('person')" class="px-3.5 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition">
+          🌟 人物自動フォルダ分け設定
+        </button>
+      </div>
+
+      <!-- タブ1：ジャンルルール -->
+      <div id="rules-panel-genre" class="p-5 overflow-y-auto space-y-4">
+        <p class="text-xs text-slate-500 dark:text-slate-400">URLやタイトルに指定のキーワードが含まれると、追加時に自動でジャンルフォルダが選択されます。</p>
         <form onsubmit="handleAddRule(event)" class="flex flex-col sm:flex-row gap-2">
           <input type="text" id="rule-keyword-input" required placeholder="ドメイン/キーワード (例: amazon.co.jp)" class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-indigo-500" />
           <select id="rule-folder-select" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none"></select>
@@ -506,13 +687,32 @@
         </form>
         <div id="rules-list" class="space-y-2"></div>
       </div>
+
+      <!-- タブ2：人物自動フォルダ分け設定 -->
+      <div id="rules-panel-person" class="hidden p-5 overflow-y-auto space-y-4">
+        <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold text-slate-800 dark:text-slate-100">保存時に人物フォルダを自動作成・振り分け</div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">ONにすると、特集ページ保存時に未登録の人物でも自動でフォルダを作成します。</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input type="checkbox" id="setting-auto-create-person" onchange="toggleAutoCreatePersonSetting(this.checked)" class="sr-only peer" />
+            <div class="w-10 h-5 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-slate-700 dark:text-slate-200">登録済み人物＆別名キーワード一覧</h4>
+          <button onclick="openPersonModal()" class="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline">+ 人物を追加</button>
+        </div>
+        <div id="settings-people-list" class="space-y-2"></div>
+      </div>
     </div>
   </div>
 
-  <!-- 5. リンク切れ確認＆消去（クリーンアップ）モーダル -->
+  <!-- 7. リンク切れ確認＆消去（クリーンアップ）モーダル -->
   <div id="cleanup-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
-      <!-- ヘッダー -->
       <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-rose-50/60 dark:bg-rose-950/30">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
@@ -528,7 +728,6 @@
         </button>
       </div>
 
-      <!-- 一括操作バー -->
       <div class="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-3">
           <label class="flex items-center gap-2 text-xs font-medium cursor-pointer">
@@ -545,10 +744,8 @@
         </button>
       </div>
 
-      <!-- リスト本体 -->
       <div id="cleanup-list-container" class="flex-1 overflow-y-auto p-5 space-y-3"></div>
 
-      <!-- フッター -->
       <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
         <span><i class="fa-solid fa-shield-halved text-emerald-500 mr-1"></i>消去しても直後8秒間は「元に戻す」で復元できます</span>
         <button onclick="closeModal('cleanup-modal')" class="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold transition">閉じる</button>
@@ -556,11 +753,11 @@
     </div>
   </div>
 
-  <!-- 6. 汎用カスタム確認モーダル（confirm()の代替） -->
+  <!-- 8. 汎用カスタム確認モーダル -->
   <div id="confirm-modal" class="fixed inset-0 z-[60] hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm p-5 space-y-4">
       <div class="flex items-start gap-3">
-        <div id="confirm-modal-icon" class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
           <i class="fa-solid fa-triangle-exclamation text-lg"></i>
         </div>
         <div>
@@ -575,7 +772,7 @@
     </div>
   </div>
 
-  <!-- トースト通知エリア（Undo復元ボタン対応） -->
+  <!-- トースト通知エリア -->
   <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 w-[92%] max-w-md pointer-events-none"></div>
 
   <!-- =====================================================================
@@ -585,127 +782,236 @@
     // -----------------------------------------------------------------------
     // 定数・初期データ定義
     // -----------------------------------------------------------------------
-    const STORAGE_KEY = 'tabshelf_v2_data';
+    const STORAGE_KEY = 'tabshelf_v3_people_data';
     const THEME_KEY = 'tabshelf_theme';
 
-    const PRESET_TAGS = ['比較検討', '後で買う', '参考デザイン', 'あとで読む', '仕事用', 'アイデア'];
+    const PRESET_TAGS = ['推し活', '比較検討', '後で買う', '参考デザイン', 'あとで読む', '仕事用'];
 
     const FOLDER_ICONS = [
       'fa-cart-shopping', 'fa-code', 'fa-play', 'fa-utensils', 'fa-palette', 'fa-book-open',
-      'fa-plane', 'fa-music', 'fa-briefcase', 'fa-lightbulb', 'fa-heart', 'fa-gamepad'
+      'fa-newspaper', 'fa-music', 'fa-briefcase', 'fa-lightbulb', 'fa-heart', 'fa-gamepad'
     ];
 
     const FOLDER_COLORS = [
       '#4F46E5', '#0EA5E9', '#10B981', '#F59E0B', '#EF4444', '#EC4899', '#8B5CF6', '#64748B'
     ];
 
-    // デフォルトフォルダ
+    const PERSON_CATEGORIES = {
+      artist:  { label: 'アーティスト', emoji: '🎤', color: '#EC4899' },
+      actor:   { label: '俳優・タレント', emoji: '🎬', color: '#8B5CF6' },
+      sports:  { label: 'スポーツ', emoji: '⚽', color: '#0EA5E9' },
+      creator: { label: 'YouTuber・配信', emoji: '📺', color: '#EF4444' },
+      other:   { label: 'その他', emoji: '🌟', color: '#F59E0B' },
+    };
+
     const DEFAULT_FOLDERS = [
+      { id: 'f_entame', name: 'エンタメ・ニュース', icon: 'fa-newspaper', color: '#8B5CF6' },
       { id: 'f_shopping', name: '買い物', icon: 'fa-cart-shopping', color: '#F59E0B' },
       { id: 'f_tech', name: '技術・開発', icon: 'fa-code', color: '#0EA5E9' },
-      { id: 'f_design', name: '参考デザイン', icon: 'fa-palette', color: '#EC4899' },
-      { id: 'f_video', name: '動画・エンタメ', icon: 'fa-play', color: '#EF4444' },
+      { id: 'f_video', name: '動画・音楽', icon: 'fa-play', color: '#EF4444' },
       { id: 'f_gourmet', name: 'グルメ・おでかけ', icon: 'fa-utensils', color: '#10B981' },
     ];
 
-    // デフォルト自動振り分けルール
+    const DEFAULT_PEOPLE = [
+      { id: 'p_ohtani', name: '大谷翔平', aliases: ['Shohei Ohtani', 'オオタニサン'], category: 'sports', color: '#0EA5E9' },
+      { id: 'p_yonezu', name: '米津玄師', aliases: ['Kenshi Yonezu', 'ハチ'], category: 'artist', color: '#EC4899' },
+    ];
+
     const DEFAULT_RULES = [
       { id: 'r1', keyword: 'amazon.co.jp', folderId: 'f_shopping' },
       { id: 'r2', keyword: 'rakuten.co.jp', folderId: 'f_shopping' },
       { id: 'r3', keyword: 'github.com', folderId: 'f_tech' },
       { id: 'r4', keyword: 'zenn.dev', folderId: 'f_tech' },
-      { id: 'r5', keyword: 'qiita.com', folderId: 'f_tech' },
-      { id: 'r6', keyword: 'youtube.com', folderId: 'f_video' },
-      { id: 'r7', keyword: 'tabelog.com', folderId: 'f_gourmet' },
-      { id: 'r8', keyword: 'dribbble.com', folderId: 'f_design' },
+      { id: 'r5', keyword: 'youtube.com', folderId: 'f_video' },
+      { id: 'r6', keyword: 'natalie.mu', folderId: 'f_entame' },
+      { id: 'r7', keyword: 'thetv.jp', folderId: 'f_entame' },
+      { id: 'r8', keyword: 'oricon.co.jp', folderId: 'f_entame' },
+      { id: 'r9', keyword: 'tabelog.com', folderId: 'f_gourmet' },
     ];
 
-    // 初回サンプルデータ（正常サイト＋リンク切れテスト用2件を含む）
+    // 誤抽出防止のストップワード
+    const PERSON_STOPWORDS = new Set([
+      'ニュース', '特集', 'まとめ', '公式', 'トップ', '一覧', '最新', '記事', '動画', '画像', '写真',
+      '出演', '作品', '徹底', '解説', '完全', '保存', '限定', '速報', 'ランキング', 'インタビュー',
+      'プロフィール', 'ニュース一覧', '特集ページ', 'エンタメ', 'スポーツ', '音楽', '映画', 'ドラマ',
+      'テレビ', 'アニメ', 'ゲーム', 'グルメ', 'ファッション', 'トレンド', '話題', '注目', '人気',
+      'おすすめ', '比較', 'レビュー', 'ブログ', 'サイト', 'ページ', 'ホーム', '検索', '結果',
+      'Wikipedia', 'YouTube', 'Instagram', 'Twitter', 'ORICON', 'モデルプレス', 'ナタリー', '音楽ナタリー',
+      '映画.com', 'ザテレビジョン', 'WEBザテレビジョン', 'クランクイン', '週刊文春', 'リアルサウンド',
+      'Amazon', 'GitHub', 'Tailwind', 'Zenn', 'Qiita', 'Yahoo', 'Google', 'NHK', 'MLB'
+    ]);
+
+    // 初回サンプルデータ（ジャンル別4件＋人物特集5件＋リンク切れ2件）
     function createInitialSampleItems() {
       const now = Date.now();
       return [
+        // --- 芸能人・有名人 特集ページサンプル（5件） ---
         {
-          id: 'item_1',
-          url: 'https://tailwindcss.com/docs',
-          title: 'Tailwind CSS - Rapidly build modern websites without ever leaving your HTML',
-          memo: 'ダークモードとレスポンシブ設計のリファレンス。よく使うユーティリティクラス確認用。',
-          tags: ['仕事用', '参考デザイン'],
-          folderId: 'f_tech',
+          id: 'item_p1',
+          url: 'https://www.nikkansports.com/baseball/mlb/ohtani/',
+          title: '大谷翔平 特集ページ｜最新ニュース・成績・記録まとめ',
+          memo: '今シーズンのホームラン推移と二刀流の記録をあとで見返す用。',
+          tags: ['推し活', 'あとで読む'],
+          folderId: 'f_entame',
+          personIds: ['p_ohtani'],
+          isPersonFeature: true,
+          image: '',
+          favorite: true,
+          archived: false,
+          createdAt: now - 1000 * 60 * 30,
+          linkStatus: 'ok',
+          linkStatusDetail: '200 OK',
+          lastCheckedAt: now - 1000 * 60 * 10,
+        },
+        {
+          id: 'item_p2',
+          url: 'https://natalie.mu/music/artist/88358',
+          title: '米津玄師 インタビュー＆ディスコグラフィ特集 | 音楽ナタリー',
+          memo: '新アルバム制作秘話のロングインタビュー。じっくり読みたい。',
+          tags: ['推し活', 'あとで読む'],
+          folderId: 'f_video',
+          personIds: ['p_yonezu'],
+          isPersonFeature: true,
           image: '',
           favorite: true,
           archived: false,
           createdAt: now - 1000 * 60 * 60 * 2,
+          linkStatus: 'unchecked',
+          linkStatusDetail: '',
+          lastCheckedAt: null,
+        },
+        {
+          id: 'item_p3',
+          url: 'https://thetv.jp/person/1000037065/',
+          title: '新垣結衣のプロフィール・出演作品一覧 | WEBザテレビジョン',
+          memo: '※あえて人物未分類にしています。「✨ 人物を自動仕分け」を押すと「新垣結衣」が自動検出されます！',
+          tags: ['推し活'],
+          folderId: 'f_entame',
+          personIds: [],
+          isPersonFeature: true,
+          image: '',
+          favorite: false,
+          archived: false,
+          createdAt: now - 1000 * 60 * 60 * 3,
+          linkStatus: 'unchecked',
+          linkStatusDetail: '',
+          lastCheckedAt: null,
+        },
+        {
+          id: 'item_p4',
+          url: 'https://eiga.com/person/89385/',
+          title: '【菅田将暉】俳優・歌手としての軌跡まとめ＆最新映画インタビュー特集',
+          memo: '※こちらも人物未分類です。「✨ 人物を自動仕分け」で「菅田将暉」フォルダ作成が提案されます！',
+          tags: ['あとで読む'],
+          folderId: 'f_entame',
+          personIds: [],
+          isPersonFeature: true,
+          image: '',
+          favorite: false,
+          archived: false,
+          createdAt: now - 1000 * 60 * 60 * 4,
+          linkStatus: 'unchecked',
+          linkStatusDetail: '',
+          lastCheckedAt: null,
+        },
+        {
+          id: 'item_p5',
+          url: 'https://www.mlb.com/player/shohei-ohtani-660271',
+          title: '大谷翔平（Shohei Ohtani）特集：ホームラン全集＆名言集',
+          memo: '英語表記でも同じ「大谷翔平」フォルダにまとまるサンプル。',
+          tags: ['推し活'],
+          folderId: 'f_entame',
+          personIds: ['p_ohtani'],
+          isPersonFeature: true,
+          image: '',
+          favorite: false,
+          archived: false,
+          createdAt: now - 1000 * 60 * 60 * 6,
+          linkStatus: 'unchecked',
+          linkStatusDetail: '',
+          lastCheckedAt: null,
+        },
+
+        // --- ジャンル別サンプル（4件） ---
+        {
+          id: 'item_1',
+          url: 'https://tailwindcss.com/docs',
+          title: 'Tailwind CSS - Rapidly build modern websites without ever leaving your HTML',
+          memo: 'ダークモードとレスポンシブ設計のリファレンス。',
+          tags: ['仕事用', '参考デザイン'],
+          folderId: 'f_tech',
+          personIds: [],
+          isPersonFeature: false,
+          image: '',
+          favorite: true,
+          archived: false,
+          createdAt: now - 1000 * 60 * 60 * 10,
           linkStatus: 'ok',
           linkStatusDetail: '200 OK',
           lastCheckedAt: now - 1000 * 60 * 30,
         },
         {
           id: 'item_2',
-          url: 'https://github.com/trending',
-          title: 'Trending repositories on GitHub today',
-          memo: '週末にチェックしたいOSSプロジェクト一覧。',
-          tags: ['あとで読む'],
-          folderId: 'f_tech',
+          url: 'https://www.amazon.co.jp/',
+          title: 'Amazon.co.jp | エルゴノミクス・モニターアーム比較候補',
+          memo: 'デスク環境改善用。セール時に価格を再チェック。',
+          tags: ['比較検討', '後で買う'],
+          folderId: 'f_shopping',
+          personIds: [],
+          isPersonFeature: false,
           image: '',
           favorite: false,
           archived: false,
-          createdAt: now - 1000 * 60 * 60 * 5,
-          linkStatus: 'unchecked',
-          linkStatusDetail: '',
-          lastCheckedAt: null,
-        },
-        {
-          id: 'item_3',
-          url: 'https://www.amazon.co.jp/',
-          title: 'Amazon.co.jp | エルゴノミクス・モニターアーム比較候補',
-          memo: 'デスク環境改善用。セール時に価格を再チェックする。',
-          tags: ['比較検討', '後で買う'],
-          folderId: 'f_shopping',
-          image: '',
-          favorite: true,
-          archived: false,
-          createdAt: now - 1000 * 60 * 60 * 12,
+          createdAt: now - 1000 * 60 * 60 * 14,
           linkStatus: 'ok',
           linkStatusDetail: '200 OK',
           lastCheckedAt: now - 1000 * 60 * 45,
         },
         {
-          id: 'item_4',
-          url: 'https://dribbble.com/shots/popular/web-design',
-          title: 'Web Design - Dribbble Popular Shots',
-          memo: 'カードUIと余白の取り方の参考集。',
-          tags: ['参考デザイン', 'アイデア'],
-          folderId: 'f_design',
+          id: 'item_3',
+          url: 'https://tabelog.com/',
+          title: '食べログ｜週末に行きたい隠れ家カフェ＆ランチ特集',
+          memo: '予約必須の人気店リスト。',
+          tags: ['あとで読む'],
+          folderId: 'f_gourmet',
+          personIds: [],
+          isPersonFeature: false,
           image: '',
           favorite: false,
           archived: false,
-          createdAt: now - 1000 * 60 * 60 * 24,
+          createdAt: now - 1000 * 60 * 60 * 20,
           linkStatus: 'unchecked',
           linkStatusDetail: '',
           lastCheckedAt: null,
         },
         {
-          id: 'item_5',
+          id: 'item_4',
           url: 'https://zenn.dev/',
-          title: 'Zenn｜エンジニアのための情報共有コミュニティ',
-          memo: 'PWAのオフライン対応とService Worker実装記事を探す。',
-          tags: ['あとで読む'],
+          title: 'Zenn｜PWAのオフライン対応とService Worker実装ガイド',
+          memo: 'アプリ化するときの参考記事。',
+          tags: ['仕事用'],
           folderId: 'inbox',
+          personIds: [],
+          isPersonFeature: false,
           image: '',
           favorite: false,
           archived: false,
-          createdAt: now - 1000 * 60 * 60 * 30,
+          createdAt: now - 1000 * 60 * 60 * 26,
           linkStatus: 'unchecked',
           linkStatusDetail: '',
           lastCheckedAt: null,
         },
+
+        // --- リンク切れテスト用サンプル（2件） ---
         {
           id: 'item_broken_detected',
           url: 'https://example.com/this-page-does-not-exist-404-test',
           title: '【テスト用・検出済】公開終了したキャンペーン特集ページ',
-          memo: '※リンク切れ確認＆消去機能のテスト用サンプル（初期状態からリンク切れ検出済み）。',
+          memo: '※リンク切れ確認＆消去機能のテスト用サンプル（初期状態から検出済み）。',
           tags: ['比較検討'],
           folderId: 'f_shopping',
+          personIds: [],
+          isPersonFeature: false,
           image: '',
           favorite: false,
           archived: false,
@@ -718,9 +1024,11 @@
           id: 'item_broken_unchecked',
           url: 'https://non-existent-domain-tabshelf-test-9999.invalid/article',
           title: '【テスト用・未チェック】閉鎖された旧ブログ記事（無効ドメイン）',
-          memo: '※「リンク切れチェック」ボタンを押すと接続不能エラーとして自動検出されます。',
+          memo: '※「リンク切れチェック」を押すと接続不能エラーとして自動検出されます。',
           tags: ['あとで読む'],
           folderId: 'inbox',
+          personIds: [],
+          isPersonFeature: false,
           image: '',
           favorite: false,
           archived: false,
@@ -738,19 +1046,28 @@
     let state = {
       items: [],
       folders: [],
+      people: [],
       rules: [],
-      activeView: 'all', // 'inbox' | 'all' | 'favorites' | 'broken' | 'archive' | folderId
-      viewMode: 'grid',  // 'grid' | 'list'
-      sortBy: 'newest',  // 'newest' | 'oldest' | 'domain' | 'title'
+      settings: {
+        autoCreatePersonOnSave: true,
+      },
+      activeView: 'all', // 'inbox' | 'all' | 'favorites' | 'people_all' | 'broken' | 'archive' | folderId | 'person:' + personId
+      viewMode: 'grid',
+      sortBy: 'newest',
       searchQuery: '',
+      peopleFilterQuery: '',
+      peopleSectionCollapsed: false,
       bulkSelectMode: false,
       selectedIds: new Set(),
       cleanupSelectedIds: new Set(),
       editingFolderColor: FOLDER_COLORS[0],
       editingFolderIcon: FOLDER_ICONS[0],
+      editingPersonCategory: 'actor',
+      editingPersonColor: '#8B5CF6',
+      formSelectedPersonIds: new Set(),
+      formDetectedSuggestion: null, // { matchedPersonIds, newNames, isFeature }
     };
 
-    // リンクチェック進行状態
     let linkCheckSession = {
       running: false,
       aborted: false,
@@ -761,11 +1078,13 @@
       warning: 0,
     };
 
-    // Undo復元用バッファ
-    let lastDeletedItems = null;
+    // Undo復元用（削除または人物一括仕分け）
+    let undoSnapshot = null; // { type: 'delete'|'scan', items, people }
     let undoTimeoutId = null;
 
-    // 確認モーダルコールバック
+    // 人物スキャン結果一時保持
+    let currentScanPlan = []; // [{ key, isExisting, personId, name, category, items: [item], checked }]
+
     let confirmCallback = null;
 
     // -----------------------------------------------------------------------
@@ -778,10 +1097,17 @@
           const parsed = JSON.parse(raw);
           state.items = Array.isArray(parsed.items) ? parsed.items : createInitialSampleItems();
           state.folders = Array.isArray(parsed.folders) ? parsed.folders : [...DEFAULT_FOLDERS];
+          state.people = Array.isArray(parsed.people) ? parsed.people : [...DEFAULT_PEOPLE];
           state.rules = Array.isArray(parsed.rules) ? parsed.rules : [...DEFAULT_RULES];
+          state.settings = parsed.settings ? { autoCreatePersonOnSave: true, ...parsed.settings } : { autoCreatePersonOnSave: true };
+          // 既存データの互換補完
+          state.items.forEach(i => {
+            if (!Array.isArray(i.personIds)) i.personIds = [];
+          });
         } else {
           state.items = createInitialSampleItems();
           state.folders = [...DEFAULT_FOLDERS];
+          state.people = [...DEFAULT_PEOPLE];
           state.rules = [...DEFAULT_RULES];
           saveState();
         }
@@ -789,6 +1115,7 @@
         console.error('Failed to load state:', e);
         state.items = createInitialSampleItems();
         state.folders = [...DEFAULT_FOLDERS];
+        state.people = [...DEFAULT_PEOPLE];
         state.rules = [...DEFAULT_RULES];
       }
     }
@@ -798,7 +1125,9 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           items: state.items,
           folders: state.folders,
+          people: state.people,
           rules: state.rules,
+          settings: state.settings,
         }));
       } catch (e) {
         console.error('Failed to save state:', e);
@@ -828,14 +1157,148 @@
     }
 
     // -----------------------------------------------------------------------
+    // ★ 人物・有名人 自動検出エンジン
+    // -----------------------------------------------------------------------
+    function isValidPersonCandidate(name) {
+      if (!name) return false;
+      const cleaned = name.trim();
+      if (cleaned.length < 2 || cleaned.length > 18) return false;
+      if (PERSON_STOPWORDS.has(cleaned)) return false;
+      if (/^[0-9０-９\s\-_./:!?！？・]+$/.test(cleaned)) return false;
+      // 明らかに一般語句っぽい末尾・語を除外
+      if (/(特集|まとめ|一覧|ニュース|公式|ページ|サイト|動画|画像|記事|最新|速報|ランキング|キャンペーン)$/.test(cleaned)) return false;
+      return true;
+    }
+
+    function guessPersonCategory(text) {
+      const t = text.toLowerCase();
+      if (/(野球|mlb|サッカー|選手|監督|アスリート|五輪|オリンピック|テニス|ゴルフ|ホームラン|スポーツ)/.test(t)) return 'sports';
+      if (/(歌手|アーティスト|シンガー|バンド|音楽|ライブ|アルバム|ディスコグラフィ|楽曲|ナタリー|ボーカル)/.test(t)) return 'artist';
+      if (/(youtuber|vtuber|配信|チャンネル|インフルエンサー|tiktoker|クリエイター)/.test(t)) return 'creator';
+      if (/(俳優|女優|タレント|芸人|お笑い|アイドル|声優|モデル|アナウンサー|ドラマ|映画|出演|ザテレビジョン|グラビア)/.test(t)) return 'actor';
+      return 'other';
+    }
+
+    function detectPeopleFromText(url, title = '', memo = '') {
+      const fullText = `${title} ${memo} ${decodeURIComponentSafe(url)}`;
+      const lowerText = fullText.toLowerCase();
+      const matchedPersonIds = [];
+      const extractedNewNames = [];
+
+      // 特集・人物ページかどうかの判定
+      const featureKeywords = /(特集|プロフィール|出演作|インタビュー|まとめ|記事一覧|グラビア|フォトギャラリー|のすべて|のニュース|ディスコグラフィ|軌跡|名言集|wikipedia\.org\/wiki\/|thetv\.jp\/person\/|eiga\.com\/person\/|natalie\.mu\/.*\/artist\/|oricon\.co\.jp\/prof\/)/i;
+      const isFeature = featureKeywords.test(fullText);
+
+      // (a) 登録済み人物＆別名・愛称マッチング（最優先）
+      for (const p of state.people) {
+        const terms = [p.name, ...(p.aliases || [])].filter(Boolean);
+        const hit = terms.some(term => lowerText.includes(term.toLowerCase()));
+        if (hit && !matchedPersonIds.includes(p.id)) {
+          matchedPersonIds.push(p.id);
+        }
+      }
+
+      // (b) 特集・人物ページ構文パターン抽出（未登録人物の発見用）
+      const candidates = new Set();
+
+      // 1. Wikipedia URL (/wiki/人物名)
+      try {
+        const u = new URL(url);
+        if (u.hostname.includes('wikipedia.org') && u.pathname.startsWith('/wiki/')) {
+          const wikiName = decodeURIComponentSafe(u.pathname.replace('/wiki/', '')).replace(/_/g, ' ');
+          if (isValidPersonCandidate(wikiName)) candidates.add(wikiName);
+        }
+      } catch {}
+
+      // 2. 【〇〇】や「〇〇」パターン
+      const bracketRegex = /[【「『]([^【】「」『』]{2,14})[】」』]/g;
+      let m;
+      while ((m = bracketRegex.exec(title)) !== null) {
+        const cand = m[1].trim();
+        if (isValidPersonCandidate(cand)) candidates.add(cand);
+      }
+
+      // 3. 「〇〇のプロフィール」「〇〇 特集」「〇〇 インタビュー」「〇〇のすべて」「〇〇まとめ」「〇〇 出演作」等
+      const featurePatterns = [
+        /^([^\s|｜\-–—/／:：の]{2,14})(?:の)?(?:プロフィール|特集|特集ページ|インタビュー|出演作|出演作品|まとめ|のすべて|記事一覧|のニュース|グラビア|フォトギャラリー|ディスコグラフィ)/,
+        /([^\s|｜\-–—/／:：の]{2,14})\s+(?:特集|特集ページ|インタビュー|プロフィール|出演作|まとめ|グラビア)/,
+      ];
+      for (const rx of featurePatterns) {
+        const match = title.match(rx);
+        if (match && isValidPersonCandidate(match[1])) {
+          candidates.add(match[1].trim());
+        }
+      }
+
+      // 4. 有名エンタメ・人物系サイトのタイトル区切り（例: `人物名 - Wikipedia`, `人物名 | WEBザテレビジョン`）
+      if (/(wikipedia|ザテレビジョン|oricon|モデルプレス|ナタリー|映画\.com|クランクイン|リアルサウンド)/i.test(title + ' ' + url)) {
+        const firstSeg = title.split(/\s*[|｜\-–—]\s*/)[0]
+          .replace(/のプロフィール.*$/, '')
+          .replace(/特集.*$/, '')
+          .replace(/インタビュー.*$/, '')
+          .replace(/【|】/g, '')
+          .trim();
+        if (isValidPersonCandidate(firstSeg)) candidates.add(firstSeg);
+      }
+
+      // 5. 肩書きキーワードの直後に続く人名（例: 俳優・菅田将暉、歌手 米津玄師）
+      const roleRegex = /(?:俳優|女優|タレント|芸人|歌手|アーティスト|アイドル|声優|モデル|アナウンサー|選手|監督|YouTuber|VTuber|作家|漫画家)[・\sの]+([一-龥ぁ-んァ-ヶー]{2,10})/g;
+      while ((m = roleRegex.exec(title)) !== null) {
+        if (isValidPersonCandidate(m[1])) candidates.add(m[1].trim());
+      }
+
+      // すでに登録済み人物と一致する候補は除外し、新規候補だけ残す
+      for (const cand of candidates) {
+        const alreadyMatched = state.people.some(p => {
+          if (!matchedPersonIds.includes(p.id)) return false;
+          const terms = [p.name, ...(p.aliases || [])].map(s => s.toLowerCase());
+          return terms.includes(cand.toLowerCase());
+        });
+        if (!alreadyMatched) {
+          extractedNewNames.push({
+            name: cand,
+            category: guessPersonCategory(fullText),
+          });
+        }
+      }
+
+      return {
+        matchedPersonIds,
+        newNames: extractedNewNames,
+        isFeature: isFeature || matchedPersonIds.length > 0 || extractedNewNames.length > 0,
+      };
+    }
+
+    function decodeURIComponentSafe(str) {
+      try { return decodeURIComponent(str); } catch { return str; }
+    }
+
+    function ensurePersonByName(name, category = 'other') {
+      const cleaned = name.trim();
+      if (!cleaned) return null;
+      const existing = state.people.find(p =>
+        p.name.toLowerCase() === cleaned.toLowerCase() ||
+        (p.aliases || []).some(a => a.toLowerCase() === cleaned.toLowerCase())
+      );
+      if (existing) return existing.id;
+
+      const catMeta = PERSON_CATEGORIES[category] || PERSON_CATEGORIES.other;
+      const newPerson = {
+        id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        name: cleaned,
+        aliases: [],
+        category: category || 'other',
+        color: catMeta.color,
+      };
+      state.people.push(newPerson);
+      return newPerson.id;
+    }
+
+    // -----------------------------------------------------------------------
     // ユーティリティ関数
     // -----------------------------------------------------------------------
     function extractDomain(url) {
-      try {
-        return new URL(url).hostname.replace(/^www\./, '');
-      } catch {
-        return url;
-      }
+      try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
     }
 
     function escapeHtml(str) {
@@ -864,7 +1327,6 @@
       return `${d.getMonth() + 1}/${d.getDate()}`;
     }
 
-    // ドメインから固有グラデーションカラーを安定生成
     function getDomainGradient(domain) {
       const palettes = [
         ['#4F46E5', '#7C3AED'],
@@ -917,6 +1379,7 @@
         inbox: activeItems.filter(i => i.folderId === 'inbox').length,
         all: activeItems.length,
         favorites: activeItems.filter(i => i.favorite).length,
+        peopleAll: activeItems.filter(i => (i.personIds || []).length > 0).length,
         broken: activeItems.filter(i => i.linkStatus === 'broken' || i.linkStatus === 'warning').length,
         brokenConfirmed: activeItems.filter(i => i.linkStatus === 'broken').length,
         archive: state.items.filter(i => i.archived).length,
@@ -928,7 +1391,8 @@
       const smartViews = [
         { id: 'inbox', label: 'Inbox（未整理）', icon: 'fa-inbox', count: counts.inbox, color: 'text-indigo-500' },
         { id: 'all', label: 'すべて', icon: 'fa-layer-group', count: counts.all, color: 'text-slate-500' },
-        { id: 'favorites', label: 'お気に入り', icon: 'fa-star', count: counts.favorites, color: 'text-amber-500' },
+        { id: 'people_all', label: '人物特集すべて', icon: 'fa-star-of-life', count: counts.peopleAll, color: 'text-amber-500' },
+        { id: 'favorites', label: 'お気に入り', icon: 'fa-star', count: counts.favorites, color: 'text-amber-400' },
         { id: 'broken', label: 'リンク切れ・要確認', icon: 'fa-triangle-exclamation', count: counts.broken, color: 'text-rose-500', isAlert: true },
         { id: 'archive', label: 'アーカイブ', icon: 'fa-box-archive', count: counts.archive, color: 'text-slate-400' },
       ];
@@ -965,7 +1429,61 @@
         `;
       }).join('');
 
-      // マイフォルダ
+      // ★ 人物・有名人フォルダ
+      const pBody = document.getElementById('people-section-body');
+      const pChevron = document.getElementById('people-section-chevron');
+      pBody.classList.toggle('hidden', state.peopleSectionCollapsed);
+      pChevron.style.transform = state.peopleSectionCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)';
+
+      const q = state.peopleFilterQuery.trim().toLowerCase();
+      const filteredPeople = state.people.filter(p =>
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.aliases || []).some(a => a.toLowerCase().includes(q))
+      );
+
+      const peopleNav = document.getElementById('people-nav');
+      if (filteredPeople.length === 0) {
+        peopleNav.innerHTML = `<p class="px-3 py-2 text-[11px] text-slate-400">該当する人物フォルダがありません</p>`;
+      } else {
+        peopleNav.innerHTML = filteredPeople.map(p => {
+          const viewKey = `person:${p.id}`;
+          const active = state.activeView === viewKey;
+          const count = state.items.filter(i => !i.archived && (i.personIds || []).includes(p.id)).length;
+          const cat = PERSON_CATEGORIES[p.category] || PERSON_CATEGORIES.other;
+
+          return `
+            <div
+              ondragover="handlePersonDragOver(event)"
+              ondragleave="handlePersonDragLeave(event)"
+              ondrop="handlePersonDrop(event, '${p.id}')"
+              class="group flex items-center rounded-xl transition ${
+                active
+                  ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-semibold'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+              }"
+            >
+              <button onclick="selectView('${viewKey}')" class="flex-1 px-2.5 py-2 text-sm flex items-center justify-between min-w-0">
+                <span class="flex items-center gap-2 truncate">
+                  <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs shrink-0" style="background:${p.color}22">${cat.emoji}</span>
+                  <span class="truncate">${escapeHtml(p.name)}</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${count}</span>
+              </button>
+              <div class="hidden group-hover:flex items-center pr-1.5 gap-0.5">
+                <button onclick="openPersonModal('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600" title="編集">
+                  <i class="fa-solid fa-pen text-[10px]"></i>
+                </button>
+                <button onclick="requestDeletePerson('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600" title="削除">
+                  <i class="fa-solid fa-trash text-[10px]"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // マイフォルダ（ジャンル別）
       const foldersNav = document.getElementById('folders-nav');
       foldersNav.innerHTML = state.folders.map(f => {
         const active = state.activeView === f.id;
@@ -1004,7 +1522,6 @@
     function getFilteredItems() {
       let list = [...state.items];
 
-      // ビュー絞り込み
       if (state.activeView === 'archive') {
         list = list.filter(i => i.archived);
       } else {
@@ -1013,22 +1530,35 @@
           list = list.filter(i => i.folderId === 'inbox');
         } else if (state.activeView === 'favorites') {
           list = list.filter(i => i.favorite);
+        } else if (state.activeView === 'people_all') {
+          list = list.filter(i => (i.personIds || []).length > 0);
         } else if (state.activeView === 'broken') {
           list = list.filter(i => i.linkStatus === 'broken' || i.linkStatus === 'warning');
+        } else if (state.activeView.startsWith('person:')) {
+          const pid = state.activeView.replace('person:', '');
+          list = list.filter(i => (i.personIds || []).includes(pid));
         } else if (state.activeView !== 'all') {
           list = list.filter(i => i.folderId === state.activeView);
         }
       }
 
-      // キーワード横断検索
+      // キーワード横断検索（人物名・別名も対象）
       if (state.searchQuery.trim()) {
         const q = state.searchQuery.trim().toLowerCase();
-        list = list.filter(i =>
-          (i.title || '').toLowerCase().includes(q) ||
-          (i.memo || '').toLowerCase().includes(q) ||
-          (i.url || '').toLowerCase().includes(q) ||
-          (i.tags || []).some(t => t.toLowerCase().includes(q))
-        );
+        list = list.filter(i => {
+          const personMatch = (i.personIds || []).some(pid => {
+            const p = state.people.find(x => x.id === pid);
+            if (!p) return false;
+            return p.name.toLowerCase().includes(q) || (p.aliases || []).some(a => a.toLowerCase().includes(q));
+          });
+          return (
+            personMatch ||
+            (i.title || '').toLowerCase().includes(q) ||
+            (i.memo || '').toLowerCase().includes(q) ||
+            (i.url || '').toLowerCase().includes(q) ||
+            (i.tags || []).some(t => t.toLowerCase().includes(q))
+          );
+        });
       }
 
       // 並び替え
@@ -1037,6 +1567,11 @@
         if (state.sortBy === 'oldest') return (a.createdAt || 0) - (b.createdAt || 0);
         if (state.sortBy === 'domain') return extractDomain(a.url).localeCompare(extractDomain(b.url));
         if (state.sortBy === 'title') return (a.title || '').localeCompare(b.title || '');
+        if (state.sortBy === 'person') {
+          const pa = state.people.find(p => p.id === (a.personIds || [])[0])?.name || 'んんん';
+          const pb = state.people.find(p => p.id === (b.personIds || [])[0])?.name || 'んんん';
+          return pa.localeCompare(pb, 'ja');
+        }
         return 0;
       });
 
@@ -1048,11 +1583,14 @@
       const titleEl = document.getElementById('current-view-title');
       const countEl = document.getElementById('current-view-count');
       const iconEl = document.getElementById('current-view-icon');
+      const subEl = document.getElementById('current-view-sub');
+      subEl.classList.add('hidden');
 
       const viewMeta = {
         inbox: { title: 'Inbox（未整理）', icon: 'fa-inbox', bg: 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400' },
         all: { title: 'すべてのサイト', icon: 'fa-layer-group', bg: 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300' },
-        favorites: { title: 'お気に入り', icon: 'fa-star', bg: 'bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400' },
+        people_all: { title: '🌟 人物特集すべて', icon: 'fa-star-of-life', bg: 'bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400' },
+        favorites: { title: 'お気に入り', icon: 'fa-star', bg: 'bg-amber-100 dark:bg-amber-900/50 text-amber-500' },
         broken: { title: 'リンク切れ・要確認', icon: 'fa-triangle-exclamation', bg: 'bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400' },
         archive: { title: 'アーカイブ', icon: 'fa-box-archive', bg: 'bg-slate-200 dark:bg-slate-800 text-slate-500' },
       };
@@ -1062,11 +1600,26 @@
         titleEl.textContent = m.title;
         iconEl.className = `w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${m.bg}`;
         iconEl.innerHTML = `<i class="fa-solid ${m.icon}"></i>`;
+      } else if (state.activeView.startsWith('person:')) {
+        const pid = state.activeView.replace('person:', '');
+        const p = state.people.find(x => x.id === pid);
+        if (p) {
+          const cat = PERSON_CATEGORIES[p.category] || PERSON_CATEGORIES.other;
+          titleEl.textContent = p.name;
+          iconEl.className = 'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-base';
+          iconEl.style.background = `${p.color}22`;
+          iconEl.innerHTML = cat.emoji;
+          if ((p.aliases || []).length > 0) {
+            subEl.textContent = `別名: ${p.aliases.join(' / ')}`;
+            subEl.classList.remove('hidden');
+          }
+        }
       } else {
         const folder = state.folders.find(f => f.id === state.activeView);
         if (folder) {
           titleEl.textContent = folder.name;
           iconEl.className = 'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700';
+          iconEl.style.background = '';
           iconEl.innerHTML = `<i class="fa-solid ${folder.icon}" style="color:${folder.color}"></i>`;
         }
       }
@@ -1136,12 +1689,33 @@
       return '';
     }
 
+    function renderPersonBadgesHtml(item) {
+      const pids = item.personIds || [];
+      if (pids.length === 0) return '';
+      return pids.map(pid => {
+        const p = state.people.find(x => x.id === pid);
+        if (!p) return '';
+        const cat = PERSON_CATEGORIES[p.category] || PERSON_CATEGORIES.other;
+        return `
+          <button
+            onclick="event.stopPropagation(); selectView('person:${p.id}')"
+            class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/60 dark:hover:bg-amber-800/80 text-amber-800 dark:text-amber-200 flex items-center gap-1 transition"
+            title="${escapeHtml(p.name)}のフォルダを開く"
+          >
+            <span>${cat.emoji}</span>
+            <span>${escapeHtml(p.name)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
     function renderGridCard(item) {
       const domain = extractDomain(item.url);
       const folder = state.folders.find(f => f.id === item.folderId);
       const isBroken = item.linkStatus === 'broken';
       const isWarning = item.linkStatus === 'warning';
       const isSelected = state.selectedIds.has(item.id);
+      const hasPerson = (item.personIds || []).length > 0;
 
       const borderClass = isSelected
         ? 'ring-2 ring-indigo-500 border-indigo-500'
@@ -1170,7 +1744,6 @@
           ondragstart="handleCardDragStart(event, '${item.id}')"
           class="group bg-white dark:bg-slate-900 rounded-2xl border ${borderClass} shadow-xs hover:shadow-md transition-all flex flex-col overflow-hidden relative"
         >
-          <!-- 一括整理モード用チェックボックス -->
           ${state.bulkSelectMode ? `
             <label class="absolute top-2.5 left-2.5 z-20 w-6 h-6 rounded-lg bg-white/95 dark:bg-slate-900/95 shadow-md flex items-center justify-center cursor-pointer">
               <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleItemSelection('${item.id}')" class="rounded text-indigo-600 w-4 h-4" />
@@ -1182,7 +1755,12 @@
             ${coverHtml}
             ${renderLinkStatusBadge(item, true)}
 
-            <!-- 右上お気に入りボタン -->
+            ${(item.isPersonFeature && !isBroken && !state.bulkSelectMode) ? `
+              <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-amber-500/90 text-white text-[10px] font-bold shadow-xs backdrop-blur-xs">
+                ✨ 人物特集
+              </span>
+            ` : ''}
+
             <button
               onclick="event.stopPropagation(); toggleFavorite('${item.id}')"
               class="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-slate-900/50 hover:bg-slate-900/75 text-white flex items-center justify-center backdrop-blur-xs transition"
@@ -1208,7 +1786,6 @@
 
             ${item.memo ? `<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-2.5">${escapeHtml(item.memo)}</p>` : ''}
 
-            <!-- リンク切れ・要確認の理由と最終確認日時 -->
             ${(isBroken || isWarning) ? `
               <div class="mb-2.5 px-2.5 py-1.5 rounded-xl text-[11px] ${isBroken ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300' : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300'}">
                 <div class="font-semibold">${isBroken ? '⚠️ リンク切れ' : '⚠️ 要確認'}: ${escapeHtml(item.linkStatusDetail || '到達不可')}</div>
@@ -1216,8 +1793,9 @@
               </div>
             ` : ''}
 
-            <!-- タグ＆フォルダ -->
+            <!-- 人物バッジ ＋ ジャンル ＋ タグ -->
             <div class="mt-auto pt-2 flex flex-wrap items-center gap-1.5">
+              ${renderPersonBadgesHtml(item)}
               ${folder ? `
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center gap-1">
                   <i class="fa-solid ${folder.icon}" style="color:${folder.color}"></i>
@@ -1245,7 +1823,7 @@
                 ` : ''}
               </div>
               <div class="flex items-center gap-1">
-                <button onclick="openEditModal('${item.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="編集">
+                <button onclick="openEditModal('${item.id}')" class="p-1.5 rounded-lg ${hasPerson ? 'text-amber-500' : 'text-slate-400'} hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="編集・人物タグ設定">
                   <i class="fa-solid fa-pen text-xs"></i>
                 </button>
                 <button onclick="toggleArchiveItem('${item.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="${item.archived ? 'アーカイブ解除' : 'アーカイブ'}">
@@ -1281,10 +1859,11 @@
             ` : ''}
             <img src="${getFaviconUrl(item.url)}" class="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-800 p-0.5 shrink-0" onerror="this.style.display='none'" />
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
                 <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="font-semibold text-sm hover:text-indigo-600 dark:hover:text-indigo-400 truncate max-w-md">
                   ${escapeHtml(item.title || item.url)}
                 </a>
+                ${renderPersonBadgesHtml(item)}
                 ${renderLinkStatusBadge(item, false)}
               </div>
               <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5 truncate">
@@ -1303,34 +1882,174 @@
     }
 
     // -----------------------------------------------------------------------
+    // ★ 人物特集 一括スキャン＆自動フォルダ分け機能
+    // -----------------------------------------------------------------------
+    function openPersonScanModal() {
+      document.getElementById('person-scan-modal').classList.remove('hidden');
+      runPersonScan();
+    }
+
+    function runPersonScan() {
+      const scope = document.querySelector('input[name="scan-scope"]:checked')?.value || 'unassigned';
+      const targets = state.items.filter(i => {
+        if (i.archived) return false;
+        if (scope === 'unassigned') return (i.personIds || []).length === 0;
+        return true;
+      });
+
+      const groupMap = new Map();
+
+      for (const item of targets) {
+        const res = detectPeopleFromText(item.url, item.title, item.memo);
+
+        // 既存人物へのヒット
+        for (const pid of res.matchedPersonIds) {
+          if ((item.personIds || []).includes(pid)) continue;
+          const p = state.people.find(x => x.id === pid);
+          if (!p) continue;
+          const key = `existing:${pid}`;
+          if (!groupMap.has(key)) {
+            groupMap.set(key, { key, isExisting: true, personId: pid, name: p.name, category: p.category, items: [], checked: true });
+          }
+          groupMap.get(key).items.push(item);
+        }
+
+        // 新規人物候補へのヒット
+        for (const cand of res.newNames) {
+          const key = `new:${cand.name.toLowerCase()}`;
+          if (!groupMap.has(key)) {
+            groupMap.set(key, { key, isExisting: false, personId: null, name: cand.name, category: cand.category, items: [], checked: true });
+          }
+          const grp = groupMap.get(key);
+          if (!grp.items.some(x => x.id === item.id)) {
+            grp.items.push(item);
+          }
+        }
+      }
+
+      currentScanPlan = Array.from(groupMap.values());
+      renderPersonScanResults();
+    }
+
+    function renderPersonScanResults() {
+      const container = document.getElementById('person-scan-results');
+      const applyBtn = document.getElementById('apply-person-scan-btn');
+
+      if (currentScanPlan.length === 0) {
+        applyBtn.disabled = true;
+        applyBtn.classList.add('opacity-40', 'cursor-not-allowed');
+        container.innerHTML = `
+          <div class="py-12 text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-2xl mb-3">
+              <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <h4 class="font-bold text-slate-800 dark:text-slate-100">新たに自動分類できる人物特集はありませんでした</h4>
+            <p class="text-xs text-slate-500 mt-1">すでに分類済みか、人物特集ページが見つかりませんでした。</p>
+          </div>
+        `;
+        return;
+      }
+
+      applyBtn.disabled = false;
+      applyBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+
+      container.innerHTML = currentScanPlan.map((grp, idx) => {
+        const cat = PERSON_CATEGORIES[grp.category] || PERSON_CATEGORIES.other;
+        return `
+          <div class="p-4 rounded-2xl border ${grp.isExisting ? 'border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/30 dark:bg-indigo-950/20' : 'border-amber-200 dark:border-amber-800/70 bg-amber-50/40 dark:bg-amber-950/20'} space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                <input type="checkbox" ${grp.checked ? 'checked' : ''} onchange="currentScanPlan[${idx}].checked = this.checked" class="rounded text-amber-600 w-4 h-4 shrink-0" />
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${grp.isExisting ? 'bg-indigo-600 text-white' : 'bg-amber-500 text-white'}">
+                  ${grp.isExisting ? '既存フォルダへ追加' : '✨ 新規フォルダ作成'}
+                </span>
+                ${grp.isExisting ? `
+                  <span class="font-bold text-sm text-slate-900 dark:text-white">${cat.emoji} ${escapeHtml(grp.name)}</span>
+                ` : `
+                  <input
+                    type="text"
+                    value="${escapeHtml(grp.name)}"
+                    oninput="currentScanPlan[${idx}].name = this.value"
+                    class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-xs font-bold outline-none focus:ring-1 focus:ring-amber-500 w-44"
+                  />
+                `}
+              </div>
+              <span class="text-xs font-semibold text-slate-500">${grp.items.length}件のサイト</span>
+            </div>
+
+            <div class="pl-7 space-y-1.5">
+              ${grp.items.map(it => `
+                <div class="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2 truncate">
+                  <img src="${getFaviconUrl(it.url)}" class="w-3.5 h-3.5 rounded-xs shrink-0" onerror="this.style.display='none'" />
+                  <span class="truncate">${escapeHtml(it.title || it.url)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function applyPersonScanResults() {
+      const selectedGroups = currentScanPlan.filter(g => g.checked && g.name.trim());
+      if (selectedGroups.length === 0) {
+        showToast('適用する項目を選択してください', 'info');
+        return;
+      }
+
+      // Undo用スナップショット保存
+      undoSnapshot = {
+        type: 'scan',
+        items: JSON.parse(JSON.stringify(state.items)),
+        people: JSON.parse(JSON.stringify(state.people)),
+      };
+
+      let assignedCount = 0;
+      let createdFolders = 0;
+
+      for (const grp of selectedGroups) {
+        let pid = grp.personId;
+        if (!grp.isExisting) {
+          const beforeLen = state.people.length;
+          pid = ensurePersonByName(grp.name.trim(), grp.category);
+          if (state.people.length > beforeLen) createdFolders++;
+        }
+        if (!pid) continue;
+
+        for (const targetItem of grp.items) {
+          const realItem = state.items.find(i => i.id === targetItem.id);
+          if (realItem) {
+            if (!Array.isArray(realItem.personIds)) realItem.personIds = [];
+            if (!realItem.personIds.includes(pid)) {
+              realItem.personIds.push(pid);
+              realItem.isPersonFeature = true;
+              assignedCount++;
+            }
+          }
+        }
+      }
+
+      saveState();
+      closeModal('person-scan-modal');
+      renderAll();
+      showUndoToast(`✨ ${assignedCount}件を人物フォルダへ仕分けしました（新規フォルダ ${createdFolders}件）`);
+    }
+
+    // -----------------------------------------------------------------------
     // 実用的なリンク生存チェックエンジン（段階的API判定）
     // -----------------------------------------------------------------------
     async function checkUrlAlive(url) {
-      // 1. まずURL形式チェック
-      try {
-        new URL(url);
-      } catch {
-        return { status: 'broken', detail: '無効なURL形式' };
-      }
-
-      // テスト用の明確な無効ドメイン（.invalid 等）は即座に判定
+      try { new URL(url); } catch { return { status: 'broken', detail: '無効なURL形式' }; }
       if (/\.invalid($|\/)/i.test(url)) {
         return { status: 'broken', detail: '接続不能/ドメイン無効' };
       }
 
-      // Stage 1: Microlink API (CORS対応・HTTPステータスや到達性判定が高精度)
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 9000);
-        const res = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`, {
-          signal: controller.signal
-        });
+        const res = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`, { signal: controller.signal });
         clearTimeout(timer);
-
-        if (res.status === 429) {
-          // レート制限時はStage 2へフォールバック
-          throw new Error('RATE_LIMIT');
-        }
+        if (res.status === 429) throw new Error('RATE_LIMIT');
 
         const data = await res.json();
         const statusCode = data?.statusCode || data?.data?.statusCode;
@@ -1344,7 +2063,6 @@
           }
           return { status: 'ok', detail: statusCode ? `${statusCode} OK` : '200 OK' };
         } else {
-          // Microlinkのエラーコード解析
           const code = data?.code || '';
           if (code === 'ENOTFOUND' || code === 'EAI_AGAIN' || code === 'ECONNREFUSED') {
             return { status: 'broken', detail: '接続不能/ドメイン無効' };
@@ -1355,37 +2073,24 @@
           if (statusCode === 403 || statusCode === 401) {
             return { status: 'warning', detail: `${statusCode} アクセス制限/要確認` };
           }
-          // その他はStage 2へ
           throw new Error('FALLBACK_STAGE2');
         }
-      } catch (e) {
-        // Stage 2: AllOrigins プロキシ API
+      } catch {
         try {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), 8000);
-          const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`, {
-            signal: controller.signal
-          });
+          const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`, { signal: controller.signal });
           clearTimeout(timer);
           if (res.ok) {
             const data = await res.json();
             const httpCode = Number(data?.status?.http_code || 0);
-            if (httpCode >= 200 && httpCode < 400) {
-              return { status: 'ok', detail: `${httpCode} OK` };
-            }
-            if ([404, 410, 451].includes(httpCode)) {
-              return { status: 'broken', detail: `${httpCode} Not Found` };
-            }
-            if (httpCode === 403 || httpCode === 401) {
-              return { status: 'warning', detail: `${httpCode} ボット制限/要確認` };
-            }
-            if (httpCode === 0) {
-              return { status: 'broken', detail: '接続不能/ドメイン無効' };
-            }
+            if (httpCode >= 200 && httpCode < 400) return { status: 'ok', detail: `${httpCode} OK` };
+            if ([404, 410, 451].includes(httpCode)) return { status: 'broken', detail: `${httpCode} Not Found` };
+            if (httpCode === 403 || httpCode === 401) return { status: 'warning', detail: `${httpCode} ボット制限/要確認` };
+            if (httpCode === 0) return { status: 'broken', detail: '接続不能/ドメイン無効' };
             return { status: 'warning', detail: `HTTP ${httpCode} / 要確認` };
           }
-        } catch (e2) {
-          // Stage 3: 最終フォールバック (タイムアウト付き no-cors fetch)
+        } catch {
           try {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 6000);
@@ -1393,9 +2098,7 @@
             clearTimeout(timer);
             return { status: 'warning', detail: '到達確認（詳細要確認）' };
           } catch (e3) {
-            if (e3.name === 'AbortError') {
-              return { status: 'warning', detail: 'タイムアウト/要確認' };
-            }
+            if (e3.name === 'AbortError') return { status: 'warning', detail: 'タイムアウト/要確認' };
             return { status: 'broken', detail: '接続不能/ドメイン無効' };
           }
         }
@@ -1403,7 +2106,6 @@
       return { status: 'warning', detail: '判定不可/要確認' };
     }
 
-    // 単体チェック
     async function checkSingleItemLink(id) {
       const item = state.items.find(i => i.id === id);
       if (!item) return;
@@ -1425,7 +2127,6 @@
       showToast(msgMap[result.status] || '確認完了', result.status === 'broken' ? 'error' : 'success');
     }
 
-    // 一括チェック実行
     async function startBatchLinkCheck(scope) {
       closeAllDropdowns();
       if (linkCheckSession.running) {
@@ -1442,16 +2143,7 @@
         return;
       }
 
-      linkCheckSession = {
-        running: true,
-        aborted: false,
-        total: targets.length,
-        done: 0,
-        ok: 0,
-        broken: 0,
-        warning: 0,
-      };
-
+      linkCheckSession = { running: true, aborted: false, total: targets.length, done: 0, ok: 0, broken: 0, warning: 0 };
       const banner = document.getElementById('link-check-progress-banner');
       banner.classList.remove('hidden');
       updateProgressUI('チェックを開始しています...');
@@ -1502,12 +2194,9 @@
     }
 
     function abortLinkCheck() {
-      if (linkCheckSession.running) {
-        linkCheckSession.aborted = true;
-      }
+      if (linkCheckSession.running) linkCheckSession.aborted = true;
     }
 
-    // 手動ステータス切替
     function toggleManualBrokenStatus(id) {
       const item = state.items.find(i => i.id === id);
       if (!item) return;
@@ -1582,7 +2271,6 @@
               </div>
             </div>
 
-            <!-- 操作ボタン群 -->
             <div class="flex flex-wrap items-center gap-1.5 pl-7">
               <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium flex items-center gap-1 transition">
                 <i class="fa-solid fa-arrow-up-right-from-square text-indigo-500"></i>
@@ -1672,13 +2360,17 @@
       );
     }
 
-    // Undo対応の安全な削除処理
     function deleteItemsWithUndo(ids) {
       const idSet = new Set(ids);
       const removed = state.items.filter(i => idSet.has(i.id));
       if (removed.length === 0) return;
 
-      lastDeletedItems = removed;
+      undoSnapshot = {
+        type: 'delete',
+        items: JSON.parse(JSON.stringify(state.items)),
+        people: JSON.parse(JSON.stringify(state.people)),
+      };
+
       state.items = state.items.filter(i => !idSet.has(i.id));
       ids.forEach(id => {
         state.selectedIds.delete(id);
@@ -1690,26 +2382,25 @@
       if (!document.getElementById('cleanup-modal').classList.contains('hidden')) {
         renderCleanupList();
       }
-
       showUndoToast(`${removed.length}件のサイトを消去しました`);
     }
 
-    function undoLastDelete() {
-      if (!lastDeletedItems || lastDeletedItems.length === 0) return;
-      state.items = [...lastDeletedItems, ...state.items];
-      const count = lastDeletedItems.length;
-      lastDeletedItems = null;
+    function undoLastAction() {
+      if (!undoSnapshot) return;
+      state.items = undoSnapshot.items;
+      state.people = undoSnapshot.people;
+      undoSnapshot = null;
       if (undoTimeoutId) clearTimeout(undoTimeoutId);
       saveState();
       renderAll();
       if (!document.getElementById('cleanup-modal').classList.contains('hidden')) {
         renderCleanupList();
       }
-      showToast(`${count}件のサイトを元に戻しました！`, 'success');
+      showToast('直前の操作を元に戻しました！', 'success');
     }
 
     // -----------------------------------------------------------------------
-    // アイテム追加・編集・メタ自動取得・スクショ添付
+    // アイテム追加・編集・メタ自動取得・人物自動提案
     // -----------------------------------------------------------------------
     function openAddModal() {
       document.getElementById('add-modal-title').textContent = 'サイトを保管する';
@@ -1718,11 +2409,21 @@
       document.getElementById('item-title-input').value = '';
       document.getElementById('item-memo-input').value = '';
       document.getElementById('item-tags-input').value = '';
+      document.getElementById('item-new-people-input').value = '';
       document.getElementById('item-image-input').value = '';
       document.getElementById('meta-fetch-status').classList.add('hidden');
+      document.getElementById('person-detect-banner').classList.add('hidden');
+      state.formDetectedSuggestion = null;
       clearImagePreview();
 
-      populateFolderSelect('item-folder-select', state.folders.some(f => f.id === state.activeView) ? state.activeView : 'inbox');
+      state.formSelectedPersonIds = new Set();
+      if (state.activeView.startsWith('person:')) {
+        state.formSelectedPersonIds.add(state.activeView.replace('person:', ''));
+      }
+
+      const defaultFolder = state.folders.some(f => f.id === state.activeView) ? state.activeView : 'inbox';
+      populateFolderSelect('item-folder-select', defaultFolder);
+      renderItemPeoplePicker();
       renderPresetTags();
       document.getElementById('add-modal').classList.remove('hidden');
       setTimeout(() => document.getElementById('item-url-input').focus(), 50);
@@ -1737,8 +2438,11 @@
       document.getElementById('item-title-input').value = item.title || '';
       document.getElementById('item-memo-input').value = item.memo || '';
       document.getElementById('item-tags-input').value = (item.tags || []).join(', ');
+      document.getElementById('item-new-people-input').value = '';
       document.getElementById('item-image-input').value = item.image || '';
       document.getElementById('meta-fetch-status').classList.add('hidden');
+      document.getElementById('person-detect-banner').classList.add('hidden');
+      state.formDetectedSuggestion = null;
 
       if (item.image) {
         document.getElementById('item-image-preview').src = item.image;
@@ -1747,9 +2451,93 @@
         clearImagePreview();
       }
 
+      state.formSelectedPersonIds = new Set(item.personIds || []);
       populateFolderSelect('item-folder-select', item.folderId || 'inbox');
+      renderItemPeoplePicker();
       renderPresetTags();
       document.getElementById('add-modal').classList.remove('hidden');
+    }
+
+    function renderItemPeoplePicker() {
+      const container = document.getElementById('item-people-picker');
+      if (state.people.length === 0) {
+        container.innerHTML = `<span class="text-[11px] text-slate-400">登録済み人物なし（下の欄から新規作成できます）</span>`;
+        return;
+      }
+      container.innerHTML = state.people.map(p => {
+        const selected = state.formSelectedPersonIds.has(p.id);
+        const cat = PERSON_CATEGORIES[p.category] || PERSON_CATEGORIES.other;
+        return `
+          <button
+            type="button"
+            onclick="toggleFormPerson('${p.id}')"
+            class="px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 border transition ${
+              selected
+                ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-transparent hover:border-amber-400'
+            }"
+          >
+            <span>${cat.emoji}</span>
+            <span>${escapeHtml(p.name)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleFormPerson(pid) {
+      if (state.formSelectedPersonIds.has(pid)) state.formSelectedPersonIds.delete(pid);
+      else state.formSelectedPersonIds.add(pid);
+      renderItemPeoplePicker();
+    }
+
+    function autoSuggestFromFormInputs() {
+      const url = document.getElementById('item-url-input').value.trim();
+      const title = document.getElementById('item-title-input').value.trim();
+      const memo = document.getElementById('item-memo-input').value.trim();
+      const id = document.getElementById('item-id-input').value;
+
+      if (!id && url) {
+        const suggestedFolder = detectFolderByRules(url, title);
+        if (suggestedFolder !== 'inbox') {
+          document.getElementById('item-folder-select').value = suggestedFolder;
+        }
+      }
+
+      if (!url && !title) return;
+      const res = detectPeopleFromText(url, title, memo);
+      const banner = document.getElementById('person-detect-banner');
+
+      if (res.matchedPersonIds.length > 0 || res.newNames.length > 0) {
+        state.formDetectedSuggestion = res;
+        const names = [
+          ...res.matchedPersonIds.map(pid => state.people.find(p => p.id === pid)?.name).filter(Boolean),
+          ...res.newNames.map(n => `${n.name}（新規）`),
+        ];
+        document.getElementById('person-detect-text').textContent = `✨ 人物特集を検出: ${names.join(', ')}`;
+        document.getElementById('person-detect-sub').textContent = '「採用する」を押すと人物フォルダに自動で紐づきます';
+        banner.classList.remove('hidden');
+      } else {
+        state.formDetectedSuggestion = null;
+        banner.classList.add('hidden');
+      }
+    }
+
+    function applyDetectedPersonToForm() {
+      const sug = state.formDetectedSuggestion;
+      if (!sug) return;
+      sug.matchedPersonIds.forEach(pid => state.formSelectedPersonIds.add(pid));
+      renderItemPeoplePicker();
+
+      if (sug.newNames.length > 0) {
+        const input = document.getElementById('item-new-people-input');
+        const current = input.value.split(',').map(s => s.trim()).filter(Boolean);
+        sug.newNames.forEach(n => {
+          if (!current.includes(n.name)) current.push(n.name);
+        });
+        input.value = current.join(', ');
+      }
+      document.getElementById('person-detect-banner').classList.add('hidden');
+      showToast('検出した人物をフォームに反映しました', 'success');
     }
 
     function populateFolderSelect(selectId, selectedValue) {
@@ -1774,17 +2562,6 @@
       if (!current.includes(tag)) {
         current.push(tag);
         input.value = current.join(', ');
-      }
-    }
-
-    function autoSuggestFolderFromUrl() {
-      const id = document.getElementById('item-id-input').value;
-      if (id) return; // 編集中は変更しない
-      const url = document.getElementById('item-url-input').value.trim();
-      if (!url) return;
-      const suggested = detectFolderByRules(url);
-      if (suggested !== 'inbox') {
-        document.getElementById('item-folder-select').value = suggested;
       }
     }
 
@@ -1817,15 +2594,14 @@
             document.getElementById('item-image-preview').src = d.image.url;
             document.getElementById('item-image-preview-wrap').classList.remove('hidden');
           }
-          const suggested = detectFolderByRules(url, d.title || '');
-          if (suggested !== 'inbox' && !document.getElementById('item-id-input').value) {
-            document.getElementById('item-folder-select').value = suggested;
-          }
+          autoSuggestFromFormInputs();
           statusEl.textContent = '✅ タイトル・サムネイルを取得しました！';
         } else {
+          autoSuggestFromFormInputs();
           statusEl.textContent = '⚠️ 自動取得できませんでした。手動で入力できます。';
         }
       } catch {
+        autoSuggestFromFormInputs();
         statusEl.textContent = '⚠️ 通信エラーのため自動取得できませんでした。';
       } finally {
         btn.disabled = false;
@@ -1833,7 +2609,6 @@
       }
     }
 
-    // スクリーンショット画像をCanvasで縮小しBase64保存
     function handleScreenshotUpload(event) {
       const file = event.target.files?.[0];
       if (!file) return;
@@ -1873,6 +2648,27 @@
       const memo = document.getElementById('item-memo-input').value.trim();
       const tags = document.getElementById('item-tags-input').value.split(',').map(s => s.trim()).filter(Boolean);
       const image = document.getElementById('item-image-input').value.trim();
+      const newPeopleNames = document.getElementById('item-new-people-input').value.split(',').map(s => s.trim()).filter(Boolean);
+
+      const finalPersonIds = new Set(state.formSelectedPersonIds);
+      const detectRes = detectPeopleFromText(url, title, memo);
+
+      // 新規入力された人物名を作成＆紐付け
+      for (const name of newPeopleNames) {
+        const pid = ensurePersonByName(name, guessPersonCategory(`${title} ${memo}`));
+        if (pid) finalPersonIds.add(pid);
+      }
+
+      // 新規追加時＆自動作成設定ONなら検出人物を自動紐付け
+      if (!id && state.settings.autoCreatePersonOnSave && finalPersonIds.size === 0) {
+        detectRes.matchedPersonIds.forEach(pid => finalPersonIds.add(pid));
+        detectRes.newNames.forEach(n => {
+          const pid = ensurePersonByName(n.name, n.category);
+          if (pid) finalPersonIds.add(pid);
+        });
+      }
+
+      const personIdsArr = Array.from(finalPersonIds);
 
       if (id) {
         const item = state.items.find(i => i.id === id);
@@ -1883,6 +2679,8 @@
           item.memo = memo;
           item.tags = tags;
           item.image = image;
+          item.personIds = personIdsArr;
+          item.isPersonFeature = detectRes.isFeature || personIdsArr.length > 0;
         }
         showToast('サイト情報を更新しました', 'success');
       } else {
@@ -1893,6 +2691,8 @@
           memo,
           tags,
           folderId,
+          personIds: personIdsArr,
+          isPersonFeature: detectRes.isFeature || personIdsArr.length > 0,
           image,
           favorite: false,
           archived: false,
@@ -1901,7 +2701,7 @@
           linkStatusDetail: '',
           lastCheckedAt: null,
         });
-        showToast('サイトを保管しました！', 'success');
+        showToast(personIdsArr.length > 0 ? 'サイトを保管し人物フォルダへ振り分けました！' : 'サイトを保管しました！', 'success');
       }
 
       saveState();
@@ -1912,6 +2712,7 @@
     // 複数URL一括退避
     function openBulkAddModal() {
       document.getElementById('bulk-urls-textarea').value = '';
+      document.getElementById('bulk-auto-person-checkbox').checked = state.settings.autoCreatePersonOnSave;
       document.getElementById('bulk-add-modal').classList.remove('hidden');
       setTimeout(() => document.getElementById('bulk-urls-textarea').focus(), 50);
     }
@@ -1925,6 +2726,7 @@
       }
 
       const fetchMeta = document.getElementById('bulk-fetch-meta-checkbox').checked;
+      const autoPerson = document.getElementById('bulk-auto-person-checkbox').checked;
       const btn = document.getElementById('bulk-add-submit-btn');
       btn.disabled = true;
       btn.textContent = `取り込み中 (0/${urls.length})...`;
@@ -1948,6 +2750,15 @@
         }
 
         const folderId = detectFolderByRules(url, title);
+        const detectRes = detectPeopleFromText(url, title, memo);
+        const pIds = new Set(detectRes.matchedPersonIds);
+        if (autoPerson) {
+          detectRes.newNames.forEach(n => {
+            const pid = ensurePersonByName(n.name, n.category);
+            if (pid) pIds.add(pid);
+          });
+        }
+
         state.items.unshift({
           id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
           url,
@@ -1955,6 +2766,8 @@
           memo,
           tags: [],
           folderId,
+          personIds: Array.from(pIds),
+          isPersonFeature: detectRes.isFeature || pIds.size > 0,
           image,
           favorite: false,
           archived: false,
@@ -2019,7 +2832,7 @@
       );
     }
 
-    // ドラッグ＆ドロップ
+    // ドラッグ＆ドロップ（ジャンルフォルダ＆人物フォルダ両対応）
     function handleCardDragStart(event, itemId) {
       event.dataTransfer.setData('text/plain', itemId);
     }
@@ -2051,6 +2864,33 @@
       }
       saveState();
       renderAll();
+    }
+
+    function handlePersonDragOver(event) {
+      event.preventDefault();
+      event.currentTarget.classList.add('drag-over-person');
+    }
+
+    function handlePersonDragLeave(event) {
+      event.currentTarget.classList.remove('drag-over-person');
+    }
+
+    function handlePersonDrop(event, personId) {
+      event.preventDefault();
+      event.currentTarget.classList.remove('drag-over-person');
+      const itemId = event.dataTransfer.getData('text/plain');
+      const item = state.items.find(i => i.id === itemId);
+      const person = state.people.find(p => p.id === personId);
+      if (!item || !person) return;
+
+      if (!Array.isArray(item.personIds)) item.personIds = [];
+      if (!item.personIds.includes(personId)) {
+        item.personIds.push(personId);
+        item.isPersonFeature = true;
+      }
+      saveState();
+      renderAll();
+      showToast(`🌟「${person.name}」フォルダに追加しました`, 'success');
     }
 
     // 一括整理モード
@@ -2089,6 +2929,11 @@
       bar.classList.remove('hidden');
       document.getElementById('bulk-selected-count').textContent = `${state.selectedIds.size}件選択中`;
       populateFolderSelect('bulk-move-folder-select', 'inbox');
+
+      const pSel = document.getElementById('bulk-assign-person-select');
+      pSel.innerHTML = state.people.length > 0
+        ? state.people.map(p => `<option value="${p.id}">🌟 ${escapeHtml(p.name)}</option>`).join('')
+        : `<option value="">人物なし</option>`;
     }
 
     function bulkMoveSelected() {
@@ -2107,11 +2952,28 @@
       showToast(`${count}件を移動しました`, 'success');
     }
 
+    function bulkAssignPerson() {
+      if (state.selectedIds.size === 0) return;
+      const pid = document.getElementById('bulk-assign-person-select').value;
+      if (!pid) return;
+      state.items.forEach(i => {
+        if (state.selectedIds.has(i.id)) {
+          if (!Array.isArray(i.personIds)) i.personIds = [];
+          if (!i.personIds.includes(pid)) i.personIds.push(pid);
+          i.isPersonFeature = true;
+        }
+      });
+      const count = state.selectedIds.size;
+      const p = state.people.find(x => x.id === pid);
+      state.selectedIds.clear();
+      saveState();
+      renderAll();
+      showToast(`${count}件に「${p?.name || ''}」を付与しました`, 'success');
+    }
+
     function bulkArchiveSelected() {
       if (state.selectedIds.size === 0) return;
-      state.items.forEach(i => {
-        if (state.selectedIds.has(i.id)) i.archived = true;
-      });
+      state.items.forEach(i => { if (state.selectedIds.has(i.id)) i.archived = true; });
       const count = state.selectedIds.size;
       state.selectedIds.clear();
       saveState();
@@ -2128,16 +2990,15 @@
     }
 
     // -----------------------------------------------------------------------
-    // フォルダ管理・自動振り分けルール管理
+    // ジャンルフォルダ・人物フォルダ・自動振り分け設定管理
     // -----------------------------------------------------------------------
     function openFolderModal(folderId = null) {
       const folder = folderId ? state.folders.find(f => f.id === folderId) : null;
-      document.getElementById('folder-modal-title').textContent = folder ? 'フォルダを編集' : '新規フォルダ作成';
+      document.getElementById('folder-modal-title').textContent = folder ? 'フォルダを編集' : '新規ジャンルフォルダ作成';
       document.getElementById('folder-id-input').value = folder ? folder.id : '';
       document.getElementById('folder-name-input').value = folder ? folder.name : '';
       state.editingFolderIcon = folder ? folder.icon : FOLDER_ICONS[0];
       state.editingFolderColor = folder ? folder.color : FOLDER_COLORS[0];
-
       renderFolderPickers();
       document.getElementById('folder-modal').classList.remove('hidden');
     }
@@ -2168,17 +3029,12 @@
           f.color = state.editingFolderColor;
         }
       } else {
-        state.folders.push({
-          id: 'f_' + Date.now(),
-          name,
-          icon: state.editingFolderIcon,
-          color: state.editingFolderColor,
-        });
+        state.folders.push({ id: 'f_' + Date.now(), name, icon: state.editingFolderIcon, color: state.editingFolderColor });
       }
       saveState();
       closeModal('folder-modal');
       renderAll();
-      showToast('フォルダを保存しました', 'success');
+      showToast('ジャンルフォルダを保存しました', 'success');
     }
 
     function requestDeleteFolder(folderId) {
@@ -2198,10 +3054,115 @@
       );
     }
 
-    function openRulesModal() {
+    // ★ 人物フォルダ管理
+    function openPersonModal(personId = null) {
+      const p = personId ? state.people.find(x => x.id === personId) : null;
+      document.getElementById('person-modal-title').textContent = p ? '🌟 人物フォルダを編集' : '🌟 人物・有名人フォルダ作成';
+      document.getElementById('person-id-input').value = p ? p.id : '';
+      document.getElementById('person-name-input').value = p ? p.name : '';
+      document.getElementById('person-aliases-input').value = p ? (p.aliases || []).join(', ') : '';
+      state.editingPersonCategory = p ? p.category : 'actor';
+      state.editingPersonColor = p ? p.color : '#8B5CF6';
+      renderPersonPickers();
+      document.getElementById('person-modal').classList.remove('hidden');
+    }
+
+    function renderPersonPickers() {
+      document.getElementById('person-category-picker').innerHTML = Object.entries(PERSON_CATEGORIES).map(([key, meta]) => `
+        <button type="button" onclick="state.editingPersonCategory='${key}'; state.editingPersonColor='${meta.color}'; renderPersonPickers();" class="px-2.5 py-2 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition ${state.editingPersonCategory === key ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
+          <span>${meta.emoji}</span>
+          <span class="truncate">${meta.label}</span>
+        </button>
+      `).join('');
+
+      document.getElementById('person-color-picker').innerHTML = FOLDER_COLORS.map(col => `
+        <button type="button" onclick="state.editingPersonColor='${col}'; renderPersonPickers();" class="w-7 h-7 rounded-full ${state.editingPersonColor === col ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white' : ''}" style="background:${col}"></button>
+      `).join('');
+    }
+
+    function handleSavePerson(event) {
+      event.preventDefault();
+      const id = document.getElementById('person-id-input').value;
+      const name = document.getElementById('person-name-input').value.trim();
+      const aliases = document.getElementById('person-aliases-input').value.split(',').map(s => s.trim()).filter(Boolean);
+      if (!name) return;
+
+      if (id) {
+        const p = state.people.find(x => x.id === id);
+        if (p) {
+          p.name = name;
+          p.aliases = aliases;
+          p.category = state.editingPersonCategory;
+          p.color = state.editingPersonColor;
+        }
+      } else {
+        state.people.push({
+          id: 'p_' + Date.now(),
+          name,
+          aliases,
+          category: state.editingPersonCategory,
+          color: state.editingPersonColor,
+        });
+      }
+      saveState();
+      closeModal('person-modal');
+      renderAll();
+      if (!document.getElementById('rules-modal').classList.contains('hidden')) {
+        renderSettingsPeopleList();
+      }
+      showToast('人物フォルダを保存しました', 'success');
+    }
+
+    function requestDeletePerson(personId) {
+      const p = state.people.find(x => x.id === personId);
+      if (!p) return;
+      openConfirmModal(
+        '人物フォルダを削除',
+        `人物フォルダ「${p.name}」を削除しますか？（保存済みのサイト自体は削除されません）`,
+        () => {
+          state.people = state.people.filter(x => x.id !== personId);
+          state.items.forEach(i => {
+            if (Array.isArray(i.personIds)) {
+              i.personIds = i.personIds.filter(pid => pid !== personId);
+            }
+          });
+          if (state.activeView === `person:${personId}`) state.activeView = 'people_all';
+          saveState();
+          renderAll();
+          if (!document.getElementById('rules-modal').classList.contains('hidden')) {
+            renderSettingsPeopleList();
+          }
+          showToast('人物フォルダを削除しました', 'info');
+        }
+      );
+    }
+
+    // 設定モーダル（タブ切替）
+    function openRulesModal(tab = 'genre') {
       populateFolderSelect('rule-folder-select', state.folders[0]?.id || 'inbox');
+      document.getElementById('setting-auto-create-person').checked = state.settings.autoCreatePersonOnSave;
       renderRulesList();
+      renderSettingsPeopleList();
+      switchRulesTab(tab);
       document.getElementById('rules-modal').classList.remove('hidden');
+    }
+
+    function switchRulesTab(tab) {
+      const isGenre = tab === 'genre';
+      document.getElementById('rules-panel-genre').classList.toggle('hidden', !isGenre);
+      document.getElementById('rules-panel-person').classList.toggle('hidden', isGenre);
+      document.getElementById('rules-tab-genre').className = isGenre
+        ? 'px-3.5 py-2 text-xs font-bold border-b-2 border-indigo-600 text-indigo-600 dark:text-indigo-400 transition'
+        : 'px-3.5 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition';
+      document.getElementById('rules-tab-person').className = !isGenre
+        ? 'px-3.5 py-2 text-xs font-bold border-b-2 border-amber-500 text-amber-600 dark:text-amber-400 transition'
+        : 'px-3.5 py-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition';
+    }
+
+    function toggleAutoCreatePersonSetting(checked) {
+      state.settings.autoCreatePersonOnSave = checked;
+      saveState();
+      showToast(checked ? '保存時の人物自動フォルダ分けをONにしました' : '保存時の人物自動フォルダ分けをOFFにしました', 'info');
     }
 
     function renderRulesList() {
@@ -2220,6 +3181,29 @@
               <span class="font-medium truncate">${f ? escapeHtml(f.name) : 'Inbox'}</span>
             </div>
             <button onclick="deleteRule('${r.id}')" class="p-1 text-slate-400 hover:text-rose-600"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSettingsPeopleList() {
+      const list = document.getElementById('settings-people-list');
+      if (state.people.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">登録済みの人物はまだありません</p>';
+        return;
+      }
+      list.innerHTML = state.people.map(p => {
+        const cat = PERSON_CATEGORIES[p.category] || PERSON_CATEGORIES.other;
+        return `
+          <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <div class="font-bold text-slate-800 dark:text-slate-100">${cat.emoji} ${escapeHtml(p.name)}</div>
+              <div class="text-[11px] text-slate-400 truncate mt-0.5">別名: ${(p.aliases || []).length > 0 ? escapeHtml(p.aliases.join(', ')) : '未登録'}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="openPersonModal('${p.id}')" class="p-1.5 text-slate-400 hover:text-amber-600" title="編集"><i class="fa-solid fa-pen"></i></button>
+              <button onclick="requestDeletePerson('${p.id}')" class="p-1.5 text-slate-400 hover:text-rose-600" title="削除"><i class="fa-solid fa-trash"></i></button>
+            </div>
           </div>
         `;
       }).join('');
@@ -2247,7 +3231,14 @@
     // JSONバックアップ書出・読込
     // -----------------------------------------------------------------------
     function exportJSON() {
-      const blob = new Blob([JSON.stringify({ items: state.items, folders: state.folders, rules: state.rules }, null, 2)], { type: 'application/json' });
+      const payload = {
+        items: state.items,
+        folders: state.folders,
+        people: state.people,
+        rules: state.rules,
+        settings: state.settings,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -2267,7 +3258,9 @@
           if (!Array.isArray(parsed.items)) throw new Error('Invalid format');
           state.items = parsed.items;
           if (Array.isArray(parsed.folders)) state.folders = parsed.folders;
+          if (Array.isArray(parsed.people)) state.people = parsed.people;
           if (Array.isArray(parsed.rules)) state.rules = parsed.rules;
+          if (parsed.settings) state.settings = { ...state.settings, ...parsed.settings };
           saveState();
           renderAll();
           showToast('バックアップを読み込みました！', 'success');
@@ -2280,13 +3273,23 @@
     }
 
     // -----------------------------------------------------------------------
-    // UIヘルパー（ビュー切替・検索・モーダル・トースト）
+    // UIヘルパー
     // -----------------------------------------------------------------------
     function selectView(viewId) {
       state.activeView = viewId;
       state.selectedIds.clear();
       toggleMobileSidebar(false);
       renderAll();
+    }
+
+    function togglePeopleSection() {
+      state.peopleSectionCollapsed = !state.peopleSectionCollapsed;
+      renderSidebar();
+    }
+
+    function handlePeopleFilter(val) {
+      state.peopleFilterQuery = val;
+      renderSidebar();
     }
 
     function handleSearch(val) {
@@ -2374,7 +3377,6 @@
 
     function showUndoToast(message) {
       const container = document.getElementById('toast-container');
-      // 既存のUndoトーストがあれば削除
       const old = document.getElementById('undo-toast-el');
       if (old) old.remove();
       if (undoTimeoutId) clearTimeout(undoTimeoutId);
@@ -2383,8 +3385,8 @@
       el.id = 'undo-toast-el';
       el.className = 'pointer-events-auto px-4 py-3 rounded-xl shadow-xl bg-slate-900 dark:bg-slate-800 text-white border border-slate-700 text-xs font-semibold flex items-center justify-between gap-4 w-full';
       el.innerHTML = `
-        <span><i class="fa-regular fa-trash-can text-rose-400 mr-1.5"></i>${escapeHtml(message)}</span>
-        <button onclick="undoLastDelete(); document.getElementById('undo-toast-el')?.remove();" class="px-3 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold shrink-0 transition">
+        <span>${escapeHtml(message)}</span>
+        <button onclick="undoLastAction(); document.getElementById('undo-toast-el')?.remove();" class="px-3 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold shrink-0 transition">
           元に戻す
         </button>
       `;
@@ -2392,24 +3394,24 @@
 
       undoTimeoutId = setTimeout(() => {
         el.remove();
-        lastDeletedItems = null;
+        undoSnapshot = null;
       }, 8000);
     }
 
-    // グローバルクリックでドロップダウンを閉じる
     document.addEventListener('click', () => closeAllDropdowns());
 
-    // 起動時初期化
     window.addEventListener('DOMContentLoaded', () => {
       initTheme();
       loadState();
       renderAll();
     });
-  </script>
-</body>
-<script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+
+    // PWA Service Worker 安全登録（http/https環境のみ実行）
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
     }
   </script>
+</body>
 </html>
