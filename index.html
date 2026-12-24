@@ -1,0 +1,2415 @@
+<!DOCTYPE html>
+<html lang="ja" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TabShelf（タブシェルフ） - ビジュアル・タブ保管庫</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#4F46E5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="TabShelf" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <!-- PWA向けメタタグ -->
+  <meta name="theme-color" content="#4F46E5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="TabShelf" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234F46E5'/%3E%3Crect x='14' y='16' width='36' height='10' rx='3' fill='%23FFFFFF'/%3E%3Crect x='14' y='30' width='26' height='8' rx='3' fill='%23C7D2FE'/%3E%3Crect x='14' y='42' width='36' height='8' rx='3' fill='%23818CF8'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts (Inter + Noto Sans JP) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.6);
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .drag-over-folder {
+      outline: 2px dashed #4F46E5;
+      background-color: rgba(79, 70, 229, 0.12) !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 overflow-x-hidden">
+
+  <!-- アプリ全体コンテナ -->
+  <div class="flex h-screen overflow-hidden">
+
+    <!-- モバイル用サイドバー背景オーバーレイ -->
+    <div id="mobile-sidebar-backdrop" class="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-xs hidden lg:hidden" onclick="toggleMobileSidebar(false)"></div>
+
+    <!-- 左サイドバー -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out">
+      <!-- ロゴヘッダー -->
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <i class="fa-solid fa-layer-group text-base"></i>
+          </div>
+          <div>
+            <h1 class="font-bold text-lg tracking-tight leading-none text-slate-900 dark:text-white">TabShelf</h1>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">ビジュアル・タブ保管庫</p>
+          </div>
+        </div>
+        <button class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" onclick="toggleMobileSidebar(false)" aria-label="メニューを閉じる">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- クイック追加ボタン群 -->
+      <div class="p-4 space-y-2 shrink-0">
+        <button onclick="openAddModal()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-plus"></i>
+          <span>1件クイック追加</span>
+        </button>
+        <button onclick="openBulkAddModal()" class="w-full py-2 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-medium text-xs flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-paste"></i>
+          <span>複数URLを一括退避</span>
+        </button>
+      </div>
+
+      <!-- スクロール可能なナビゲーション領域 -->
+      <div class="flex-1 overflow-y-auto px-3 pb-4 space-y-6">
+        <!-- スマートビュー -->
+        <div>
+          <p class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">スマートビュー</p>
+          <nav id="smart-views-nav" class="space-y-1"></nav>
+        </div>
+
+        <!-- マイフォルダ -->
+        <div>
+          <div class="px-3 mb-2 flex items-center justify-between">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">マイフォルダ</p>
+            <button onclick="openFolderModal()" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1" title="新規フォルダ作成">
+              <i class="fa-solid fa-folder-plus"></i> 新規
+            </button>
+          </div>
+          <nav id="folders-nav" class="space-y-1"></nav>
+          <p class="px-3 mt-2 text-[10px] text-slate-400 dark:text-slate-500 hidden lg:block">
+            <i class="fa-regular fa-hand-pointer mr-1"></i>カードをフォルダへドラッグで移動可
+          </p>
+        </div>
+      </div>
+
+      <!-- サイドバー下部ツール -->
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 shrink-0 bg-slate-50/70 dark:bg-slate-900/70">
+        <button onclick="openRulesModal()" class="w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center gap-2.5 transition">
+          <i class="fa-solid fa-wand-magic-sparkles w-4 text-center text-indigo-500"></i>
+          <span>自動振り分けルール</span>
+        </button>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button onclick="exportJSON()" class="px-2.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 transition" title="JSON書き出し">
+            <i class="fa-solid fa-download text-slate-400"></i>
+            <span>書出</span>
+          </button>
+          <label class="px-2.5 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 transition cursor-pointer" title="JSON読み込み">
+            <i class="fa-solid fa-upload text-slate-400"></i>
+            <span>読込</span>
+            <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importJSON(event)" />
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- メインコンテンツ領域 -->
+    <div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+
+      <!-- トップヘッダー -->
+      <header class="h-16 px-4 lg:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 z-20">
+        <div class="flex items-center gap-3 flex-1 min-w-0">
+          <!-- モバイルメニューボタン -->
+          <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="メニューを開く">
+            <i class="fa-solid fa-bars text-lg"></i>
+          </button>
+
+          <!-- 検索バー -->
+          <div class="relative flex-1 max-w-md">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input
+              type="text"
+              id="search-input"
+              placeholder="タイトル・メモ・タグ・URLを検索..."
+              class="w-full pl-10 pr-9 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 text-sm outline-none transition"
+              oninput="handleSearch(this.value)"
+            />
+            <button id="search-clear-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+              <i class="fa-solid fa-circle-xmark text-sm"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- ヘッダー右側アクション -->
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- リンク切れチェックボタン（ドロップダウン付き） -->
+          <div class="relative">
+            <button
+              id="link-check-menu-btn"
+              onclick="toggleLinkCheckMenu(event)"
+              class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 text-xs sm:text-sm font-semibold flex items-center gap-2 transition"
+            >
+              <i class="fa-solid fa-link-slash"></i>
+              <span class="hidden sm:inline">リンク切れチェック</span>
+              <span class="sm:hidden">生存確認</span>
+              <i class="fa-solid fa-chevron-down text-[10px] opacity-70"></i>
+            </button>
+            <!-- ドロップダウンメニュー -->
+            <div id="link-check-dropdown" class="hidden absolute right-0 mt-2 w-64 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 z-50">
+              <div class="px-3.5 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">チェック対象を選択</div>
+              <button onclick="startBatchLinkCheck('current')" class="w-full px-3.5 py-2.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700/70 flex items-center gap-2.5 transition">
+                <i class="fa-solid fa-folder-open text-indigo-500 w-4 text-center"></i>
+                <div>
+                  <div class="font-medium">表示中のサイトをチェック</div>
+                  <div class="text-[11px] text-slate-400">現在のビュー内のURLを確認</div>
+                </div>
+              </button>
+              <button onclick="startBatchLinkCheck('all')" class="w-full px-3.5 py-2.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700/70 flex items-center gap-2.5 transition">
+                <i class="fa-solid fa-globe text-rose-500 w-4 text-center"></i>
+                <div>
+                  <div class="font-medium">すべてのサイトをチェック</div>
+                  <div class="text-[11px] text-slate-400">アーカイブ除く全URLを一括確認</div>
+                </div>
+              </button>
+              <div class="my-1 border-t border-slate-100 dark:border-slate-700"></div>
+              <button onclick="openCleanupModal(); closeAllDropdowns();" class="w-full px-3.5 py-2.5 text-left text-sm hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2.5 transition font-medium">
+                <i class="fa-solid fa-broom w-4 text-center"></i>
+                <span>リンク切れ確認＆消去画面を開く</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- ダークモード切替 -->
+          <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="ライト／ダークモード切替" aria-label="テーマ切替">
+            <i id="theme-icon" class="fa-solid fa-moon text-sm"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- リアルタイム進捗バナー（リンクチェック実行中のみ表示） -->
+      <div id="link-check-progress-banner" class="hidden px-4 lg:px-6 py-3 bg-indigo-600 text-white shadow-md shrink-0 z-10">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2 text-sm font-semibold">
+              <i class="fa-solid fa-spinner fa-spin"></i>
+              <span id="progress-summary-text">チェック中: 0 / 0 件</span>
+              <span id="progress-counts-text" class="text-xs font-normal bg-white/20 px-2 py-0.5 rounded-full">正常: 0 / リンク切れ: 0 / 要確認: 0</span>
+            </div>
+            <div id="progress-current-url" class="text-xs text-indigo-100 truncate mt-0.5">準備中...</div>
+            <div class="w-full h-1.5 bg-indigo-900/50 rounded-full overflow-hidden mt-2">
+              <div id="progress-bar-fill" class="h-full bg-white transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+          <button onclick="abortLinkCheck()" class="px-3.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-semibold shrink-0 self-end sm:self-center transition">
+            <i class="fa-solid fa-stop mr-1"></i>中断する
+          </button>
+        </div>
+      </div>
+
+      <!-- サブツールバー（現在のビュー名・並び替え・表示切替・一括整理・まとめて開く） -->
+      <div class="px-4 lg:px-6 py-3 bg-slate-50/90 dark:bg-slate-950/90 border-b border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="current-view-icon" class="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-inbox"></i>
+          </span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h2 id="current-view-title" class="font-bold text-base sm:text-lg truncate">Inbox（未整理）</h2>
+              <span id="current-view-count" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- まとめて開く -->
+          <button onclick="openAllVisibleTabs()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition" title="表示中のサイトを別タブでまとめて開く">
+            <i class="fa-solid fa-arrow-up-right-from-square text-indigo-500"></i>
+            <span class="hidden sm:inline">まとめて開く</span>
+          </button>
+
+          <!-- 一括整理モード切替 -->
+          <button id="bulk-select-toggle-btn" onclick="toggleBulkSelectMode()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium flex items-center gap-1.5 transition">
+            <i class="fa-regular fa-square-check text-slate-500"></i>
+            <span>一括整理</span>
+          </button>
+
+          <!-- 並び替え -->
+          <select id="sort-select" onchange="handleSortChange(this.value)" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium outline-none cursor-pointer">
+            <option value="newest">新着順</option>
+            <option value="oldest">古い順</option>
+            <option value="domain">ドメイン順</option>
+            <option value="title">タイトル順</option>
+          </select>
+
+          <!-- グリッド／リスト切替 -->
+          <div class="flex items-center bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl">
+            <button id="view-grid-btn" onclick="setViewMode('grid')" class="px-2.5 py-1 rounded-lg text-xs transition bg-white dark:bg-slate-700 shadow-xs text-indigo-600 dark:text-indigo-300" title="カードグリッド表示">
+              <i class="fa-solid fa-grip"></i>
+            </button>
+            <button id="view-list-btn" onclick="setViewMode('list')" class="px-2.5 py-1 rounded-lg text-xs transition text-slate-500 dark:text-slate-400" title="コンパクトリスト表示">
+              <i class="fa-solid fa-list"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 一括整理モード用アクションバー -->
+      <div id="bulk-action-bar" class="hidden px-4 lg:px-6 py-2.5 bg-indigo-50 dark:bg-indigo-950/60 border-b border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-3 text-xs sm:text-sm font-medium text-indigo-900 dark:text-indigo-200">
+          <span id="bulk-selected-count">0件選択中</span>
+          <button onclick="selectAllVisible()" class="text-xs underline hover:text-indigo-600">すべて選択</button>
+          <button onclick="clearBulkSelection()" class="text-xs underline hover:text-indigo-600">解除</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="bulk-move-folder-select" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-xs outline-none"></select>
+          <button onclick="bulkMoveSelected()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition">移動</button>
+          <button onclick="bulkArchiveSelected()" class="px-3 py-1.5 rounded-xl bg-slate-600 hover:bg-slate-700 text-white text-xs font-medium transition">アーカイブ</button>
+          <button onclick="bulkDeleteSelected()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition">削除</button>
+        </div>
+      </div>
+
+      <!-- メインスクロールエリア -->
+      <main class="flex-1 overflow-y-auto p-4 lg:p-6">
+        <div class="max-w-7xl mx-auto space-y-5">
+
+          <!-- リンク切れ警告バナー（リンク切れ・要確認ビュー、または件数がある場合に案内） -->
+          <div id="broken-warning-banner" class="hidden p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+              </div>
+              <div>
+                <h3 id="broken-banner-title" class="font-bold text-sm text-rose-900 dark:text-rose-200">リンク切れ・要確認のサイトが見つかりました</h3>
+                <p id="broken-banner-desc" class="text-xs text-rose-700 dark:text-rose-300/90 mt-0.5">目視確認やWeb魚拓での確認、不要なリンクの一括消去ができます。</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="openCleanupModal()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-broom"></i>
+                <span>確認して整理する</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- カード／リスト描画コンテナ -->
+          <div id="cards-container"></div>
+
+          <!-- 空状態表示 -->
+          <div id="empty-state" class="hidden py-20 text-center">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center text-2xl mb-4">
+              <i class="fa-regular fa-folder-open"></i>
+            </div>
+            <h3 class="font-bold text-base text-slate-700 dark:text-slate-200">表示するサイトがありません</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">左上の「1件クイック追加」や「複数URLを一括退避」から、開いているタブを保管してみましょう。</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       モーダル群
+       ===================================================================== -->
+
+  <!-- 1. 1件クイック追加 / 編集モーダル -->
+  <div id="add-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="add-modal-title" class="font-bold text-base">サイトを保管する</h3>
+        <button onclick="closeModal('add-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="add-item-form" onsubmit="handleSaveItem(event)" class="p-5 overflow-y-auto space-y-4">
+        <input type="hidden" id="item-id-input" />
+
+        <!-- URL入力＆メタ自動取得 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">URL <span class="text-rose-500">*</span></label>
+          <div class="flex gap-2">
+            <input type="url" id="item-url-input" required placeholder="https://example.com/..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" onblur="autoSuggestFolderFromUrl()" />
+            <button type="button" id="fetch-meta-btn" onclick="fetchMetadataForForm()" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-xs font-semibold shrink-0 flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>自動取得</span>
+            </button>
+          </div>
+          <p id="meta-fetch-status" class="text-[11px] text-slate-400 mt-1 hidden"></p>
+        </div>
+
+        <!-- タイトル -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">タイトル</label>
+          <input type="text" id="item-title-input" placeholder="ページのタイトル（空欄ならURLから設定）" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" />
+        </div>
+
+        <!-- フォルダ選択 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">保存先フォルダ</label>
+          <select id="item-folder-select" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500"></select>
+        </div>
+
+        <!-- 用件タグ（ワンタップ選択） -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">用件タグ（ワンタップ選択）</label>
+          <div id="preset-tags-container" class="flex flex-wrap gap-1.5 mb-2"></div>
+          <input type="text" id="item-tags-input" placeholder="カンマ区切りで自由入力（例: 比較検討, デザイン）" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-indigo-500" />
+        </div>
+
+        <!-- 一言メモ・概要 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">一言メモ・概要</label>
+          <textarea id="item-memo-input" rows="2" placeholder="なぜ残したか・後で見返すポイントをメモ..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500 resize-none"></textarea>
+        </div>
+
+        <!-- サムネイル画像（OGP URL / スクショ添付） -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">カバー画像（OGPまたはスクリーンショット添付）</label>
+          <div class="flex items-center gap-2">
+            <input type="text" id="item-image-input" placeholder="画像URL（自動取得または空欄で自動カバー）" class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-indigo-500" />
+            <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium cursor-pointer shrink-0 transition">
+              <i class="fa-regular fa-image mr-1"></i>画像添付
+              <input type="file" accept="image/*" class="hidden" onchange="handleScreenshotUpload(event)" />
+            </label>
+          </div>
+          <div id="item-image-preview-wrap" class="hidden mt-2 relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 aspect-video bg-slate-100 dark:bg-slate-800">
+            <img id="item-image-preview" src="" alt="プレビュー" class="w-full h-full object-cover" />
+            <button type="button" onclick="clearImagePreview()" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-slate-900/70 text-white text-xs flex items-center justify-center hover:bg-rose-600">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('add-modal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">キャンセル</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. 複数URL一括退避モーダル -->
+  <div id="bulk-add-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="font-bold text-base"><i class="fa-solid fa-paste text-indigo-500 mr-2"></i>複数URLを一括退避</h3>
+        <button onclick="closeModal('bulk-add-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          開いているタブのURLを改行区切りで貼り付けてください。ドメインルールに応じて自動でフォルダ振り分け＆メタ情報を取得します。
+        </p>
+        <textarea id="bulk-urls-textarea" rows="6" placeholder="https://www.amazon.co.jp/...&#10;https://www.youtube.com/watch?v=...&#10;https://github.com/..." class="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:border-indigo-500"></textarea>
+        <div class="flex items-center justify-between">
+          <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+            <input type="checkbox" id="bulk-fetch-meta-checkbox" checked class="rounded text-indigo-600" />
+            <span>タイトル・OGP画像を自動取得する</span>
+          </label>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal('bulk-add-modal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">キャンセル</button>
+          <button id="bulk-add-submit-btn" onclick="handleBulkAdd()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">まとめて保管する</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. フォルダ作成・編集モーダル -->
+  <div id="folder-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="folder-modal-title" class="font-bold text-base">新規フォルダ作成</h3>
+        <button onclick="closeModal('folder-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form onsubmit="handleSaveFolder(event)" class="p-5 space-y-4">
+        <input type="hidden" id="folder-id-input" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">フォルダ名 <span class="text-rose-500">*</span></label>
+          <input type="text" id="folder-name-input" required placeholder="例: 買い物、技術記事、旅行" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">アイコン</label>
+          <div id="folder-icon-picker" class="grid grid-cols-6 gap-2"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">カラー</label>
+          <div id="folder-color-picker" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('folder-modal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">キャンセル</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. 自動振り分けルールモーダル -->
+  <div id="rules-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="font-bold text-base"><i class="fa-solid fa-wand-magic-sparkles text-indigo-500 mr-2"></i>自動振り分けルール</h3>
+        <button onclick="closeModal('rules-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <p class="text-xs text-slate-500 dark:text-slate-400">URLやタイトルに指定のキーワードが含まれると、追加時に自動でフォルダが選択されます。</p>
+        <form onsubmit="handleAddRule(event)" class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="rule-keyword-input" required placeholder="ドメイン/キーワード (例: amazon.co.jp)" class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:border-indigo-500" />
+          <select id="rule-folder-select" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none"></select>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 transition">追加</button>
+        </form>
+        <div id="rules-list" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. リンク切れ確認＆消去（クリーンアップ）モーダル -->
+  <div id="cleanup-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- ヘッダー -->
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-rose-50/60 dark:bg-rose-950/30">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+            <i class="fa-solid fa-broom"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">リンク切れ確認＆クリーンアップ</h3>
+            <p id="cleanup-modal-subtitle" class="text-xs text-slate-500 dark:text-slate-400">リンク切れ・要確認のサイトを目視確認して安全に整理できます</p>
+          </div>
+        </div>
+        <button onclick="closeModal('cleanup-modal')" class="p-2 rounded-lg text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- 一括操作バー -->
+      <div class="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-2 text-xs font-medium cursor-pointer">
+            <input type="checkbox" id="cleanup-select-all" onchange="toggleCleanupSelectAll(this.checked)" class="rounded text-rose-600" />
+            <span>すべて選択</span>
+          </label>
+          <button id="cleanup-delete-selected-btn" onclick="deleteSelectedCleanupItems()" class="hidden px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold transition">
+            <i class="fa-regular fa-trash-can mr-1"></i>選択した項目を消去 (<span id="cleanup-selected-count">0</span>)
+          </button>
+        </div>
+        <button id="cleanup-delete-all-broken-btn" onclick="requestDeleteAllBrokenConfirm()" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span>リンク切れ（確定）をすべて一括消去</span>
+        </button>
+      </div>
+
+      <!-- リスト本体 -->
+      <div id="cleanup-list-container" class="flex-1 overflow-y-auto p-5 space-y-3"></div>
+
+      <!-- フッター -->
+      <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+        <span><i class="fa-solid fa-shield-halved text-emerald-500 mr-1"></i>消去しても直後8秒間は「元に戻す」で復元できます</span>
+        <button onclick="closeModal('cleanup-modal')" class="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold transition">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. 汎用カスタム確認モーダル（confirm()の代替） -->
+  <div id="confirm-modal" class="fixed inset-0 z-[60] hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div id="confirm-modal-icon" class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+        </div>
+        <div>
+          <h4 id="confirm-modal-title" class="font-bold text-base text-slate-900 dark:text-white">確認</h4>
+          <p id="confirm-modal-message" class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">キャンセル</button>
+        <button id="confirm-modal-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知エリア（Undo復元ボタン対応） -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- =====================================================================
+       JavaScript ロジック
+       ===================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 定数・初期データ定義
+    // -----------------------------------------------------------------------
+    const STORAGE_KEY = 'tabshelf_v2_data';
+    const THEME_KEY = 'tabshelf_theme';
+
+    const PRESET_TAGS = ['比較検討', '後で買う', '参考デザイン', 'あとで読む', '仕事用', 'アイデア'];
+
+    const FOLDER_ICONS = [
+      'fa-cart-shopping', 'fa-code', 'fa-play', 'fa-utensils', 'fa-palette', 'fa-book-open',
+      'fa-plane', 'fa-music', 'fa-briefcase', 'fa-lightbulb', 'fa-heart', 'fa-gamepad'
+    ];
+
+    const FOLDER_COLORS = [
+      '#4F46E5', '#0EA5E9', '#10B981', '#F59E0B', '#EF4444', '#EC4899', '#8B5CF6', '#64748B'
+    ];
+
+    // デフォルトフォルダ
+    const DEFAULT_FOLDERS = [
+      { id: 'f_shopping', name: '買い物', icon: 'fa-cart-shopping', color: '#F59E0B' },
+      { id: 'f_tech', name: '技術・開発', icon: 'fa-code', color: '#0EA5E9' },
+      { id: 'f_design', name: '参考デザイン', icon: 'fa-palette', color: '#EC4899' },
+      { id: 'f_video', name: '動画・エンタメ', icon: 'fa-play', color: '#EF4444' },
+      { id: 'f_gourmet', name: 'グルメ・おでかけ', icon: 'fa-utensils', color: '#10B981' },
+    ];
+
+    // デフォルト自動振り分けルール
+    const DEFAULT_RULES = [
+      { id: 'r1', keyword: 'amazon.co.jp', folderId: 'f_shopping' },
+      { id: 'r2', keyword: 'rakuten.co.jp', folderId: 'f_shopping' },
+      { id: 'r3', keyword: 'github.com', folderId: 'f_tech' },
+      { id: 'r4', keyword: 'zenn.dev', folderId: 'f_tech' },
+      { id: 'r5', keyword: 'qiita.com', folderId: 'f_tech' },
+      { id: 'r6', keyword: 'youtube.com', folderId: 'f_video' },
+      { id: 'r7', keyword: 'tabelog.com', folderId: 'f_gourmet' },
+      { id: 'r8', keyword: 'dribbble.com', folderId: 'f_design' },
+    ];
+
+    // 初回サンプルデータ（正常サイト＋リンク切れテスト用2件を含む）
+    function createInitialSampleItems() {
+      const now = Date.now();
+      return [
+        {
+          id: 'item_1',
+          url: 'https://tailwindcss.com/docs',
+          title: 'Tailwind CSS - Rapidly build modern websites without ever leaving your HTML',
+          memo: 'ダークモードとレスポンシブ設計のリファレンス。よく使うユーティリティクラス確認用。',
+          tags: ['仕事用', '参考デザイン'],
+          folderId: 'f_tech',
+          image: '',
+          favorite: true,
+          archived: false,
+          createdAt: now - 1000 * 60 * 60 * 2,
+          linkStatus: 'ok',
+          linkStatusDetail: '200 OK',
+          lastCheckedAt: now - 1000 * 60 * 30,
+        },
+        {
+          id: 'item_2',
+          url: 'https://github.com/trending',
+          title: 'Trending repositories on GitHub today',
+          memo: '週末にチェックしたいOSSプロジェクト一覧。',
+          tags: ['あとで読む'],
+          folderId: 'f_tech',
+          image: '',
+          favorite: false,
+          archived: false,
+          createdAt: now - 1000 * 60 * 60 * 5,
+          linkStatus: 'unchecked',
+          linkStatusDetail: '',
+          lastCheckedAt: null,
+        },
+        {
+          id: 'item_3',
+          url: 'https://www.amazon.co.jp/',
+          title: 'Amazon.co.jp | エルゴノミクス・モニターアーム比較候補',
+          memo: 'デスク環境改善用。セール時に価格を再チェックする。',
+          tags: ['比較検討', '後で買う'],
+          folderId: 'f_shopping',
+          image: '',
+          favorite: true,
+          archived: false,
+          createdAt: now - 1000 * 60 * 60 * 12,
+          linkStatus: 'ok',
+          linkStatusDetail: '200 OK',
+          lastCheckedAt: now - 1000 * 60 * 45,
+        },
+        {
+          id: 'item_4',
+          url: 'https://dribbble.com/shots/popular/web-design',
+          title: 'Web Design - Dribbble Popular Shots',
+          memo: 'カードUIと余白の取り方の参考集。',
+          tags: ['参考デザイン', 'アイデア'],
+          folderId: 'f_design',
+          image: '',
+          favorite: false,
+          archived: false,
+          createdAt: now - 1000 * 60 * 60 * 24,
+          linkStatus: 'unchecked',
+          linkStatusDetail: '',
+          lastCheckedAt: null,
+        },
+        {
+          id: 'item_5',
+          url: 'https://zenn.dev/',
+          title: 'Zenn｜エンジニアのための情報共有コミュニティ',
+          memo: 'PWAのオフライン対応とService Worker実装記事を探す。',
+          tags: ['あとで読む'],
+          folderId: 'inbox',
+          image: '',
+          favorite: false,
+          archived: false,
+          createdAt: now - 1000 * 60 * 60 * 30,
+          linkStatus: 'unchecked',
+          linkStatusDetail: '',
+          lastCheckedAt: null,
+        },
+        {
+          id: 'item_broken_detected',
+          url: 'https://example.com/this-page-does-not-exist-404-test',
+          title: '【テスト用・検出済】公開終了したキャンペーン特集ページ',
+          memo: '※リンク切れ確認＆消去機能のテスト用サンプル（初期状態からリンク切れ検出済み）。',
+          tags: ['比較検討'],
+          folderId: 'f_shopping',
+          image: '',
+          favorite: false,
+          archived: false,
+          createdAt: now - 1000 * 60 * 60 * 48,
+          linkStatus: 'broken',
+          linkStatusDetail: '404 Not Found',
+          lastCheckedAt: now - 1000 * 60 * 15,
+        },
+        {
+          id: 'item_broken_unchecked',
+          url: 'https://non-existent-domain-tabshelf-test-9999.invalid/article',
+          title: '【テスト用・未チェック】閉鎖された旧ブログ記事（無効ドメイン）',
+          memo: '※「リンク切れチェック」ボタンを押すと接続不能エラーとして自動検出されます。',
+          tags: ['あとで読む'],
+          folderId: 'inbox',
+          image: '',
+          favorite: false,
+          archived: false,
+          createdAt: now - 1000 * 60 * 60 * 72,
+          linkStatus: 'unchecked',
+          linkStatusDetail: '',
+          lastCheckedAt: null,
+        }
+      ];
+    }
+
+    // -----------------------------------------------------------------------
+    // アプリ状態管理
+    // -----------------------------------------------------------------------
+    let state = {
+      items: [],
+      folders: [],
+      rules: [],
+      activeView: 'all', // 'inbox' | 'all' | 'favorites' | 'broken' | 'archive' | folderId
+      viewMode: 'grid',  // 'grid' | 'list'
+      sortBy: 'newest',  // 'newest' | 'oldest' | 'domain' | 'title'
+      searchQuery: '',
+      bulkSelectMode: false,
+      selectedIds: new Set(),
+      cleanupSelectedIds: new Set(),
+      editingFolderColor: FOLDER_COLORS[0],
+      editingFolderIcon: FOLDER_ICONS[0],
+    };
+
+    // リンクチェック進行状態
+    let linkCheckSession = {
+      running: false,
+      aborted: false,
+      total: 0,
+      done: 0,
+      ok: 0,
+      broken: 0,
+      warning: 0,
+    };
+
+    // Undo復元用バッファ
+    let lastDeletedItems = null;
+    let undoTimeoutId = null;
+
+    // 確認モーダルコールバック
+    let confirmCallback = null;
+
+    // -----------------------------------------------------------------------
+    // 初期化・データ永続化
+    // -----------------------------------------------------------------------
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.items = Array.isArray(parsed.items) ? parsed.items : createInitialSampleItems();
+          state.folders = Array.isArray(parsed.folders) ? parsed.folders : [...DEFAULT_FOLDERS];
+          state.rules = Array.isArray(parsed.rules) ? parsed.rules : [...DEFAULT_RULES];
+        } else {
+          state.items = createInitialSampleItems();
+          state.folders = [...DEFAULT_FOLDERS];
+          state.rules = [...DEFAULT_RULES];
+          saveState();
+        }
+      } catch (e) {
+        console.error('Failed to load state:', e);
+        state.items = createInitialSampleItems();
+        state.folders = [...DEFAULT_FOLDERS];
+        state.rules = [...DEFAULT_RULES];
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          items: state.items,
+          folders: state.folders,
+          rules: state.rules,
+        }));
+      } catch (e) {
+        console.error('Failed to save state:', e);
+        showToast('保存容量の上限に達しました。不要な画像を削除してください。', 'error');
+      }
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY);
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = saved ? saved === 'dark' : prefersDark;
+      document.documentElement.classList.toggle('dark', isDark);
+      updateThemeIcon(isDark);
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      updateThemeIcon(isDark);
+    }
+
+    function updateThemeIcon(isDark) {
+      const icon = document.getElementById('theme-icon');
+      if (icon) {
+        icon.className = isDark ? 'fa-solid fa-sun text-amber-400 text-sm' : 'fa-solid fa-moon text-sm';
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // ユーティリティ関数
+    // -----------------------------------------------------------------------
+    function extractDomain(url) {
+      try {
+        return new URL(url).hostname.replace(/^www\./, '');
+      } catch {
+        return url;
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatDate(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${d.getFullYear()}/${m}/${day} ${hh}:${mm}`;
+    }
+
+    function formatShortDate(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      return `${d.getMonth() + 1}/${d.getDate()}`;
+    }
+
+    // ドメインから固有グラデーションカラーを安定生成
+    function getDomainGradient(domain) {
+      const palettes = [
+        ['#4F46E5', '#7C3AED'],
+        ['#0284C7', '#2563EB'],
+        ['#059669', '#0D9488'],
+        ['#D97706', '#EA580C'],
+        ['#DB2777', '#9333EA'],
+        ['#E11D48', '#F97316'],
+        ['#334155', '#475569'],
+        ['#0891B2', '#4F46E5'],
+      ];
+      let hash = 0;
+      for (let i = 0; i < domain.length; i++) {
+        hash = domain.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      const pair = palettes[Math.abs(hash) % palettes.length];
+      return `linear-gradient(135deg, ${pair[0]} 0%, ${pair[1]} 100%)`;
+    }
+
+    function getFaviconUrl(url) {
+      const domain = extractDomain(url);
+      return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
+    }
+
+    function detectFolderByRules(url, title = '') {
+      const target = `${url} ${title}`.toLowerCase();
+      for (const rule of state.rules) {
+        if (rule.keyword && target.includes(rule.keyword.toLowerCase())) {
+          if (state.folders.some(f => f.id === rule.folderId)) {
+            return rule.folderId;
+          }
+        }
+      }
+      return 'inbox';
+    }
+
+    // -----------------------------------------------------------------------
+    // レンダリング（サイドバー・メイン・カード）
+    // -----------------------------------------------------------------------
+    function renderAll() {
+      renderSidebar();
+      renderMainHeader();
+      renderCards();
+      renderBulkActionBar();
+    }
+
+    function getCounts() {
+      const activeItems = state.items.filter(i => !i.archived);
+      return {
+        inbox: activeItems.filter(i => i.folderId === 'inbox').length,
+        all: activeItems.length,
+        favorites: activeItems.filter(i => i.favorite).length,
+        broken: activeItems.filter(i => i.linkStatus === 'broken' || i.linkStatus === 'warning').length,
+        brokenConfirmed: activeItems.filter(i => i.linkStatus === 'broken').length,
+        archive: state.items.filter(i => i.archived).length,
+      };
+    }
+
+    function renderSidebar() {
+      const counts = getCounts();
+      const smartViews = [
+        { id: 'inbox', label: 'Inbox（未整理）', icon: 'fa-inbox', count: counts.inbox, color: 'text-indigo-500' },
+        { id: 'all', label: 'すべて', icon: 'fa-layer-group', count: counts.all, color: 'text-slate-500' },
+        { id: 'favorites', label: 'お気に入り', icon: 'fa-star', count: counts.favorites, color: 'text-amber-500' },
+        { id: 'broken', label: 'リンク切れ・要確認', icon: 'fa-triangle-exclamation', count: counts.broken, color: 'text-rose-500', isAlert: true },
+        { id: 'archive', label: 'アーカイブ', icon: 'fa-box-archive', count: counts.archive, color: 'text-slate-400' },
+      ];
+
+      const smartNav = document.getElementById('smart-views-nav');
+      smartNav.innerHTML = smartViews.map(v => {
+        const active = state.activeView === v.id;
+        const badgeClass = v.isAlert && v.count > 0
+          ? 'bg-rose-600 text-white font-bold'
+          : active
+            ? 'bg-indigo-200/80 dark:bg-indigo-800 text-indigo-800 dark:text-indigo-200'
+            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400';
+
+        const dropAttrs = (v.id === 'inbox' || v.id === 'archive')
+          ? `ondragover="handleFolderDragOver(event)" ondragleave="handleFolderDragLeave(event)" ondrop="handleFolderDrop(event, '${v.id}')"`
+          : '';
+
+        return `
+          <button
+            onclick="selectView('${v.id}')"
+            ${dropAttrs}
+            class="w-full px-3 py-2 rounded-xl text-sm flex items-center justify-between transition ${
+              active
+                ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-semibold'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+            }"
+          >
+            <span class="flex items-center gap-2.5 truncate">
+              <i class="fa-solid ${v.icon} w-4 text-center ${active ? '' : v.color}"></i>
+              <span class="truncate">${v.label}</span>
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] ${badgeClass}">${v.count}</span>
+          </button>
+        `;
+      }).join('');
+
+      // マイフォルダ
+      const foldersNav = document.getElementById('folders-nav');
+      foldersNav.innerHTML = state.folders.map(f => {
+        const active = state.activeView === f.id;
+        const count = state.items.filter(i => !i.archived && i.folderId === f.id).length;
+        return `
+          <div
+            ondragover="handleFolderDragOver(event)"
+            ondragleave="handleFolderDragLeave(event)"
+            ondrop="handleFolderDrop(event, '${f.id}')"
+            class="group flex items-center rounded-xl transition ${
+              active
+                ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-semibold'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+            }"
+          >
+            <button onclick="selectView('${f.id}')" class="flex-1 px-3 py-2 text-sm flex items-center justify-between min-w-0">
+              <span class="flex items-center gap-2.5 truncate">
+                <i class="fa-solid ${f.icon} w-4 text-center" style="color: ${f.color}"></i>
+                <span class="truncate">${escapeHtml(f.name)}</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${count}</span>
+            </button>
+            <div class="hidden group-hover:flex items-center pr-1.5 gap-0.5">
+              <button onclick="openFolderModal('${f.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400" title="編集">
+                <i class="fa-solid fa-pen text-[10px]"></i>
+              </button>
+              <button onclick="requestDeleteFolder('${f.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600" title="削除">
+                <i class="fa-solid fa-trash text-[10px]"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getFilteredItems() {
+      let list = [...state.items];
+
+      // ビュー絞り込み
+      if (state.activeView === 'archive') {
+        list = list.filter(i => i.archived);
+      } else {
+        list = list.filter(i => !i.archived);
+        if (state.activeView === 'inbox') {
+          list = list.filter(i => i.folderId === 'inbox');
+        } else if (state.activeView === 'favorites') {
+          list = list.filter(i => i.favorite);
+        } else if (state.activeView === 'broken') {
+          list = list.filter(i => i.linkStatus === 'broken' || i.linkStatus === 'warning');
+        } else if (state.activeView !== 'all') {
+          list = list.filter(i => i.folderId === state.activeView);
+        }
+      }
+
+      // キーワード横断検索
+      if (state.searchQuery.trim()) {
+        const q = state.searchQuery.trim().toLowerCase();
+        list = list.filter(i =>
+          (i.title || '').toLowerCase().includes(q) ||
+          (i.memo || '').toLowerCase().includes(q) ||
+          (i.url || '').toLowerCase().includes(q) ||
+          (i.tags || []).some(t => t.toLowerCase().includes(q))
+        );
+      }
+
+      // 並び替え
+      list.sort((a, b) => {
+        if (state.sortBy === 'newest') return (b.createdAt || 0) - (a.createdAt || 0);
+        if (state.sortBy === 'oldest') return (a.createdAt || 0) - (b.createdAt || 0);
+        if (state.sortBy === 'domain') return extractDomain(a.url).localeCompare(extractDomain(b.url));
+        if (state.sortBy === 'title') return (a.title || '').localeCompare(b.title || '');
+        return 0;
+      });
+
+      return list;
+    }
+
+    function renderMainHeader() {
+      const items = getFilteredItems();
+      const titleEl = document.getElementById('current-view-title');
+      const countEl = document.getElementById('current-view-count');
+      const iconEl = document.getElementById('current-view-icon');
+
+      const viewMeta = {
+        inbox: { title: 'Inbox（未整理）', icon: 'fa-inbox', bg: 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400' },
+        all: { title: 'すべてのサイト', icon: 'fa-layer-group', bg: 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300' },
+        favorites: { title: 'お気に入り', icon: 'fa-star', bg: 'bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400' },
+        broken: { title: 'リンク切れ・要確認', icon: 'fa-triangle-exclamation', bg: 'bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400' },
+        archive: { title: 'アーカイブ', icon: 'fa-box-archive', bg: 'bg-slate-200 dark:bg-slate-800 text-slate-500' },
+      };
+
+      if (viewMeta[state.activeView]) {
+        const m = viewMeta[state.activeView];
+        titleEl.textContent = m.title;
+        iconEl.className = `w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${m.bg}`;
+        iconEl.innerHTML = `<i class="fa-solid ${m.icon}"></i>`;
+      } else {
+        const folder = state.folders.find(f => f.id === state.activeView);
+        if (folder) {
+          titleEl.textContent = folder.name;
+          iconEl.className = 'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700';
+          iconEl.innerHTML = `<i class="fa-solid ${folder.icon}" style="color:${folder.color}"></i>`;
+        }
+      }
+      countEl.textContent = items.length;
+
+      // リンク切れ警告バナー制御
+      const counts = getCounts();
+      const banner = document.getElementById('broken-warning-banner');
+      if (state.activeView === 'broken' && counts.broken > 0) {
+        banner.classList.remove('hidden');
+        document.getElementById('broken-banner-title').textContent = `リンク切れ ${counts.brokenConfirmed} 件 / 要確認 ${counts.broken - counts.brokenConfirmed} 件`;
+      } else if (state.activeView !== 'archive' && counts.brokenConfirmed > 0 && state.activeView === 'all') {
+        banner.classList.remove('hidden');
+        document.getElementById('broken-banner-title').textContent = `${counts.brokenConfirmed} 件のリンク切れサイトがあります`;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function renderCards() {
+      const items = getFilteredItems();
+      const container = document.getElementById('cards-container');
+      const emptyState = document.getElementById('empty-state');
+
+      if (items.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      if (state.viewMode === 'grid') {
+        container.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4';
+        container.innerHTML = items.map(item => renderGridCard(item)).join('');
+      } else {
+        container.className = 'space-y-2.5';
+        container.innerHTML = items.map(item => renderListRow(item)).join('');
+      }
+    }
+
+    function renderLinkStatusBadge(item, isOverlay = false) {
+      if (item.linkStatus === 'broken') {
+        const detail = item.linkStatusDetail ? `（${escapeHtml(item.linkStatusDetail)}）` : '';
+        if (isOverlay) {
+          return `<div class="absolute inset-0 bg-rose-950/60 backdrop-blur-[1px] flex flex-col items-center justify-center p-3 text-center">
+            <span class="px-2.5 py-1 rounded-full bg-rose-600 text-white text-xs font-bold shadow-md flex items-center gap-1.5">
+              <i class="fa-solid fa-triangle-exclamation"></i>リンク切れ${detail}
+            </span>
+          </div>`;
+        }
+        return `<span class="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-[10px] font-bold flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation"></i>リンク切れ${detail}</span>`;
+      }
+      if (item.linkStatus === 'warning') {
+        const detail = item.linkStatusDetail ? `（${escapeHtml(item.linkStatusDetail)}）` : '';
+        if (isOverlay) {
+          return `<div class="absolute top-2.5 left-2.5">
+            <span class="px-2.5 py-1 rounded-full bg-amber-500 text-white text-[11px] font-bold shadow-md flex items-center gap-1">
+              <i class="fa-solid fa-circle-exclamation"></i>要確認${detail}
+            </span>
+          </div>`;
+        }
+        return `<span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold flex items-center gap-1"><i class="fa-solid fa-circle-exclamation"></i>要確認</span>`;
+      }
+      if (item.linkStatus === 'ok' && !isOverlay) {
+        return `<span class="px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 text-[10px] font-medium" title="最終確認: ${formatDate(item.lastCheckedAt)}"><i class="fa-solid fa-check"></i></span>`;
+      }
+      return '';
+    }
+
+    function renderGridCard(item) {
+      const domain = extractDomain(item.url);
+      const folder = state.folders.find(f => f.id === item.folderId);
+      const isBroken = item.linkStatus === 'broken';
+      const isWarning = item.linkStatus === 'warning';
+      const isSelected = state.selectedIds.has(item.id);
+
+      const borderClass = isSelected
+        ? 'ring-2 ring-indigo-500 border-indigo-500'
+        : isBroken
+          ? 'border-rose-400 dark:border-rose-600 ring-1 ring-rose-300/60 dark:ring-rose-800/60'
+          : isWarning
+            ? 'border-amber-300 dark:border-amber-700'
+            : 'border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700';
+
+      const coverHtml = item.image
+        ? `<img src="${escapeHtml(item.image)}" alt="" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+           <div class="hidden w-full h-full flex-col items-center justify-center text-white p-4" style="background: ${getDomainGradient(domain)}">
+             <img src="${getFaviconUrl(item.url)}" class="w-10 h-10 rounded-xl bg-white/90 p-1.5 shadow-sm mb-2" onerror="this.style.display='none'" />
+             <span class="text-xs font-semibold opacity-90 truncate max-w-full">${escapeHtml(domain)}</span>
+           </div>`
+        : `<div class="w-full h-full flex flex-col items-center justify-center text-white p-4 relative" style="background: ${getDomainGradient(domain)}">
+             <div class="w-12 h-12 rounded-2xl bg-white/95 p-2 shadow-md flex items-center justify-center mb-2">
+               <img src="${getFaviconUrl(item.url)}" class="w-full h-full object-contain" onerror="this.outerHTML='<i class=\\'fa-solid fa-globe text-indigo-600 text-xl\\'></i>'" />
+             </div>
+             <span class="text-xs font-semibold tracking-wide bg-black/20 px-2.5 py-0.5 rounded-full backdrop-blur-xs truncate max-w-[85%]">${escapeHtml(domain)}</span>
+           </div>`;
+
+      return `
+        <article
+          draggable="true"
+          ondragstart="handleCardDragStart(event, '${item.id}')"
+          class="group bg-white dark:bg-slate-900 rounded-2xl border ${borderClass} shadow-xs hover:shadow-md transition-all flex flex-col overflow-hidden relative"
+        >
+          <!-- 一括整理モード用チェックボックス -->
+          ${state.bulkSelectMode ? `
+            <label class="absolute top-2.5 left-2.5 z-20 w-6 h-6 rounded-lg bg-white/95 dark:bg-slate-900/95 shadow-md flex items-center justify-center cursor-pointer">
+              <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleItemSelection('${item.id}')" class="rounded text-indigo-600 w-4 h-4" />
+            </label>
+          ` : ''}
+
+          <!-- 16:9 カバーエリア -->
+          <div class="relative aspect-video bg-slate-100 dark:bg-slate-800 overflow-hidden cursor-pointer" onclick="openExternalUrl('${escapeHtml(item.url)}')">
+            ${coverHtml}
+            ${renderLinkStatusBadge(item, true)}
+
+            <!-- 右上お気に入りボタン -->
+            <button
+              onclick="event.stopPropagation(); toggleFavorite('${item.id}')"
+              class="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-slate-900/50 hover:bg-slate-900/75 text-white flex items-center justify-center backdrop-blur-xs transition"
+              title="お気に入り"
+            >
+              <i class="${item.favorite ? 'fa-solid text-amber-400' : 'fa-regular'} fa-star text-xs"></i>
+            </button>
+          </div>
+
+          <!-- カード本文 -->
+          <div class="p-3.5 flex-1 flex flex-col">
+            <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 mb-1">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <img src="${getFaviconUrl(item.url)}" class="w-3.5 h-3.5 rounded-xs shrink-0" onerror="this.style.display='none'" />
+                <span class="truncate">${escapeHtml(domain)}</span>
+              </div>
+              <span class="shrink-0">${formatShortDate(item.createdAt)}</span>
+            </div>
+
+            <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="font-bold text-sm text-slate-900 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 line-clamp-2 leading-snug mb-1.5">
+              ${escapeHtml(item.title || item.url)}
+            </a>
+
+            ${item.memo ? `<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-2.5">${escapeHtml(item.memo)}</p>` : ''}
+
+            <!-- リンク切れ・要確認の理由と最終確認日時 -->
+            ${(isBroken || isWarning) ? `
+              <div class="mb-2.5 px-2.5 py-1.5 rounded-xl text-[11px] ${isBroken ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300' : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300'}">
+                <div class="font-semibold">${isBroken ? '⚠️ リンク切れ' : '⚠️ 要確認'}: ${escapeHtml(item.linkStatusDetail || '到達不可')}</div>
+                ${item.lastCheckedAt ? `<div class="text-[10px] opacity-80 mt-0.5">最終確認: ${formatDate(item.lastCheckedAt)}</div>` : ''}
+              </div>
+            ` : ''}
+
+            <!-- タグ＆フォルダ -->
+            <div class="mt-auto pt-2 flex flex-wrap items-center gap-1.5">
+              ${folder ? `
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                  <i class="fa-solid ${folder.icon}" style="color:${folder.color}"></i>
+                  ${escapeHtml(folder.name)}
+                </span>
+              ` : `
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">Inbox</span>
+              `}
+              ${(item.tags || []).map(t => `<span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400">#${escapeHtml(t)}</span>`).join('')}
+            </div>
+
+            <!-- カード下部アクションバー -->
+            <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1">
+                <button onclick="checkSingleItemLink('${item.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition" title="リンク生存を再確認">
+                  <i class="fa-solid fa-rotate text-xs"></i>
+                </button>
+                <button onclick="toggleManualBrokenStatus('${item.id}')" class="p-1.5 rounded-lg ${isBroken ? 'text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50' : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50'} transition" title="${isBroken ? '正常に戻す' : '手動でリンク切れにする'}">
+                  <i class="fa-solid ${isBroken ? 'fa-circle-check' : 'fa-link-slash'} text-xs"></i>
+                </button>
+                ${isBroken ? `
+                  <a href="https://web.archive.org/web/*/${encodeURIComponent(item.url)}" target="_blank" rel="noopener noreferrer" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition" title="Web魚拓（Wayback Machine）で探す">
+                    <i class="fa-solid fa-landmark text-xs"></i>
+                  </a>
+                ` : ''}
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="openEditModal('${item.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="編集">
+                  <i class="fa-solid fa-pen text-xs"></i>
+                </button>
+                <button onclick="toggleArchiveItem('${item.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="${item.archived ? 'アーカイブ解除' : 'アーカイブ'}">
+                  <i class="fa-solid ${item.archived ? 'fa-box-open' : 'fa-box-archive'} text-xs"></i>
+                </button>
+                <button onclick="deleteSingleItem('${item.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition" title="削除">
+                  <i class="fa-regular fa-trash-can text-xs"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderListRow(item) {
+      const domain = extractDomain(item.url);
+      const isBroken = item.linkStatus === 'broken';
+      const isSelected = state.selectedIds.has(item.id);
+      const borderClass = isBroken
+        ? 'border-rose-300 dark:border-rose-700 bg-rose-50/30 dark:bg-rose-950/20'
+        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900';
+
+      return `
+        <div
+          draggable="true"
+          ondragstart="handleCardDragStart(event, '${item.id}')"
+          class="p-3 rounded-2xl border ${borderClass} flex items-center justify-between gap-3 hover:shadow-xs transition"
+        >
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            ${state.bulkSelectMode ? `
+              <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleItemSelection('${item.id}')" class="rounded text-indigo-600 w-4 h-4 shrink-0" />
+            ` : ''}
+            <img src="${getFaviconUrl(item.url)}" class="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-800 p-0.5 shrink-0" onerror="this.style.display='none'" />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="font-semibold text-sm hover:text-indigo-600 dark:hover:text-indigo-400 truncate max-w-md">
+                  ${escapeHtml(item.title || item.url)}
+                </a>
+                ${renderLinkStatusBadge(item, false)}
+              </div>
+              <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5 truncate">
+                <span>${escapeHtml(domain)}</span>
+                ${item.memo ? `<span>•</span><span class="truncate">${escapeHtml(item.memo)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="checkSingleItemLink('${item.id}')" class="p-2 rounded-lg text-slate-400 hover:text-indigo-600 transition" title="リンク再確認"><i class="fa-solid fa-rotate text-xs"></i></button>
+            <button onclick="openEditModal('${item.id}')" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition" title="編集"><i class="fa-solid fa-pen text-xs"></i></button>
+            <button onclick="deleteSingleItem('${item.id}')" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 transition" title="削除"><i class="fa-regular fa-trash-can text-xs"></i></button>
+          </div>
+        </div>
+      `;
+    }
+
+    // -----------------------------------------------------------------------
+    // 実用的なリンク生存チェックエンジン（段階的API判定）
+    // -----------------------------------------------------------------------
+    async function checkUrlAlive(url) {
+      // 1. まずURL形式チェック
+      try {
+        new URL(url);
+      } catch {
+        return { status: 'broken', detail: '無効なURL形式' };
+      }
+
+      // テスト用の明確な無効ドメイン（.invalid 等）は即座に判定
+      if (/\.invalid($|\/)/i.test(url)) {
+        return { status: 'broken', detail: '接続不能/ドメイン無効' };
+      }
+
+      // Stage 1: Microlink API (CORS対応・HTTPステータスや到達性判定が高精度)
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 9000);
+        const res = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`, {
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+
+        if (res.status === 429) {
+          // レート制限時はStage 2へフォールバック
+          throw new Error('RATE_LIMIT');
+        }
+
+        const data = await res.json();
+        const statusCode = data?.statusCode || data?.data?.statusCode;
+
+        if (data.status === 'success') {
+          if (statusCode && [404, 410, 451].includes(Number(statusCode))) {
+            return { status: 'broken', detail: `${statusCode} Not Found` };
+          }
+          if (statusCode && Number(statusCode) >= 500) {
+            return { status: 'warning', detail: `${statusCode} サーバーエラー` };
+          }
+          return { status: 'ok', detail: statusCode ? `${statusCode} OK` : '200 OK' };
+        } else {
+          // Microlinkのエラーコード解析
+          const code = data?.code || '';
+          if (code === 'ENOTFOUND' || code === 'EAI_AGAIN' || code === 'ECONNREFUSED') {
+            return { status: 'broken', detail: '接続不能/ドメイン無効' };
+          }
+          if (statusCode && [404, 410, 451].includes(Number(statusCode))) {
+            return { status: 'broken', detail: `${statusCode} Not Found` };
+          }
+          if (statusCode === 403 || statusCode === 401) {
+            return { status: 'warning', detail: `${statusCode} アクセス制限/要確認` };
+          }
+          // その他はStage 2へ
+          throw new Error('FALLBACK_STAGE2');
+        }
+      } catch (e) {
+        // Stage 2: AllOrigins プロキシ API
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 8000);
+          const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`, {
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (res.ok) {
+            const data = await res.json();
+            const httpCode = Number(data?.status?.http_code || 0);
+            if (httpCode >= 200 && httpCode < 400) {
+              return { status: 'ok', detail: `${httpCode} OK` };
+            }
+            if ([404, 410, 451].includes(httpCode)) {
+              return { status: 'broken', detail: `${httpCode} Not Found` };
+            }
+            if (httpCode === 403 || httpCode === 401) {
+              return { status: 'warning', detail: `${httpCode} ボット制限/要確認` };
+            }
+            if (httpCode === 0) {
+              return { status: 'broken', detail: '接続不能/ドメイン無効' };
+            }
+            return { status: 'warning', detail: `HTTP ${httpCode} / 要確認` };
+          }
+        } catch (e2) {
+          // Stage 3: 最終フォールバック (タイムアウト付き no-cors fetch)
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 6000);
+            await fetch(url, { mode: 'no-cors', signal: controller.signal });
+            clearTimeout(timer);
+            return { status: 'warning', detail: '到達確認（詳細要確認）' };
+          } catch (e3) {
+            if (e3.name === 'AbortError') {
+              return { status: 'warning', detail: 'タイムアウト/要確認' };
+            }
+            return { status: 'broken', detail: '接続不能/ドメイン無効' };
+          }
+        }
+      }
+      return { status: 'warning', detail: '判定不可/要確認' };
+    }
+
+    // 単体チェック
+    async function checkSingleItemLink(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      showToast(`確認中: ${extractDomain(item.url)}...`, 'info');
+      const result = await checkUrlAlive(item.url);
+      item.linkStatus = result.status;
+      item.linkStatusDetail = result.detail;
+      item.lastCheckedAt = Date.now();
+      saveState();
+      renderAll();
+      if (!document.getElementById('cleanup-modal').classList.contains('hidden')) {
+        renderCleanupList();
+      }
+      const msgMap = {
+        ok: `✅ 正常に接続できました（${result.detail}）`,
+        broken: `⚠️ リンク切れを検出しました（${result.detail}）`,
+        warning: `⚠️ 要確認（${result.detail}）`,
+      };
+      showToast(msgMap[result.status] || '確認完了', result.status === 'broken' ? 'error' : 'success');
+    }
+
+    // 一括チェック実行
+    async function startBatchLinkCheck(scope) {
+      closeAllDropdowns();
+      if (linkCheckSession.running) {
+        showToast('すでにリンクチェックを実行中です。', 'info');
+        return;
+      }
+
+      const targets = scope === 'current'
+        ? getFilteredItems()
+        : state.items.filter(i => !i.archived);
+
+      if (targets.length === 0) {
+        showToast('チェック対象のサイトがありません。', 'info');
+        return;
+      }
+
+      linkCheckSession = {
+        running: true,
+        aborted: false,
+        total: targets.length,
+        done: 0,
+        ok: 0,
+        broken: 0,
+        warning: 0,
+      };
+
+      const banner = document.getElementById('link-check-progress-banner');
+      banner.classList.remove('hidden');
+      updateProgressUI('チェックを開始しています...');
+
+      for (const item of targets) {
+        if (linkCheckSession.aborted) break;
+        updateProgressUI(item.url);
+
+        const result = await checkUrlAlive(item.url);
+        if (linkCheckSession.aborted) break;
+
+        item.linkStatus = result.status;
+        item.linkStatusDetail = result.detail;
+        item.lastCheckedAt = Date.now();
+
+        linkCheckSession.done++;
+        if (result.status === 'ok') linkCheckSession.ok++;
+        else if (result.status === 'broken') linkCheckSession.broken++;
+        else linkCheckSession.warning++;
+
+        saveState();
+        updateProgressUI(item.url);
+        renderAll();
+      }
+
+      const wasAborted = linkCheckSession.aborted;
+      const foundIssues = linkCheckSession.broken + linkCheckSession.warning;
+      linkCheckSession.running = false;
+      banner.classList.add('hidden');
+
+      if (wasAborted) {
+        showToast(`チェックを中断しました（${linkCheckSession.done}/${linkCheckSession.total}件完了）`, 'info');
+      } else if (foundIssues > 0) {
+        showToast(`チェック完了：リンク切れ ${linkCheckSession.broken}件・要確認 ${linkCheckSession.warning}件を検出`, 'error');
+        openCleanupModal();
+      } else {
+        showToast(`チェック完了：全 ${linkCheckSession.total}件が正常でした！`, 'success');
+      }
+    }
+
+    function updateProgressUI(currentUrl) {
+      const s = linkCheckSession;
+      const pct = s.total > 0 ? Math.round((s.done / s.total) * 100) : 0;
+      document.getElementById('progress-summary-text').textContent = `チェック中: ${s.done} / ${s.total} 件`;
+      document.getElementById('progress-counts-text').textContent = `正常: ${s.ok} / リンク切れ: ${s.broken} / 要確認: ${s.warning}`;
+      document.getElementById('progress-current-url').textContent = currentUrl;
+      document.getElementById('progress-bar-fill').style.width = `${pct}%`;
+    }
+
+    function abortLinkCheck() {
+      if (linkCheckSession.running) {
+        linkCheckSession.aborted = true;
+      }
+    }
+
+    // 手動ステータス切替
+    function toggleManualBrokenStatus(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      if (item.linkStatus === 'broken') {
+        item.linkStatus = 'ok';
+        item.linkStatusDetail = '手動で正常に設定';
+      } else {
+        item.linkStatus = 'broken';
+        item.linkStatusDetail = '手動でリンク切れに設定';
+      }
+      item.lastCheckedAt = Date.now();
+      saveState();
+      renderAll();
+      showToast(item.linkStatus === 'broken' ? 'リンク切れに設定しました' : '正常としてマークしました', 'info');
+    }
+
+    // -----------------------------------------------------------------------
+    // リンク切れ確認＆消去（クリーンアップ）モーダル
+    // -----------------------------------------------------------------------
+    function openCleanupModal() {
+      state.cleanupSelectedIds.clear();
+      document.getElementById('cleanup-select-all').checked = false;
+      renderCleanupList();
+      document.getElementById('cleanup-modal').classList.remove('hidden');
+    }
+
+    function renderCleanupList() {
+      const container = document.getElementById('cleanup-list-container');
+      const issueItems = state.items.filter(i => !i.archived && (i.linkStatus === 'broken' || i.linkStatus === 'warning'));
+      const brokenCount = issueItems.filter(i => i.linkStatus === 'broken').length;
+
+      document.getElementById('cleanup-modal-subtitle').textContent =
+        `リンク切れ ${brokenCount} 件 / 要確認 ${issueItems.length - brokenCount} 件`;
+
+      const delAllBtn = document.getElementById('cleanup-delete-all-broken-btn');
+      delAllBtn.disabled = brokenCount === 0;
+      delAllBtn.classList.toggle('opacity-40', brokenCount === 0);
+      delAllBtn.classList.toggle('cursor-not-allowed', brokenCount === 0);
+
+      updateCleanupSelectionUI();
+
+      if (issueItems.length === 0) {
+        container.innerHTML = `
+          <div class="py-12 text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-2xl mb-3">
+              <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <h4 class="font-bold text-slate-800 dark:text-slate-100">リンク切れ・要確認のサイトはありません</h4>
+            <p class="text-xs text-slate-500 mt-1">すべての保管サイトが綺麗な状態です！</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = issueItems.map(item => {
+        const isBroken = item.linkStatus === 'broken';
+        const checked = state.cleanupSelectedIds.has(item.id);
+        return `
+          <div class="p-4 rounded-2xl border ${isBroken ? 'border-rose-200 dark:border-rose-800/70 bg-rose-50/40 dark:bg-rose-950/20' : 'border-amber-200 dark:border-amber-800/70 bg-amber-50/40 dark:bg-amber-950/20'} flex flex-col gap-3">
+            <div class="flex items-start gap-3">
+              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleCleanupItemSelection('${item.id}')" class="mt-1 rounded text-rose-600 w-4 h-4 shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap mb-1">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isBroken ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'}">
+                    ${isBroken ? '⚠️ リンク切れ' : '⚠️ 要確認'}
+                  </span>
+                  <span class="text-xs font-semibold ${isBroken ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}">${escapeHtml(item.linkStatusDetail || '')}</span>
+                  ${item.lastCheckedAt ? `<span class="text-[10px] text-slate-400 ml-auto">確認: ${formatDate(item.lastCheckedAt)}</span>` : ''}
+                </div>
+                <h4 class="font-bold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(item.title || item.url)}</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(item.url)}</p>
+              </div>
+            </div>
+
+            <!-- 操作ボタン群 -->
+            <div class="flex flex-wrap items-center gap-1.5 pl-7">
+              <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium flex items-center gap-1 transition">
+                <i class="fa-solid fa-arrow-up-right-from-square text-indigo-500"></i>
+                <span>サイトを開いて目視確認</span>
+              </a>
+              <a href="https://web.archive.org/web/*/${encodeURIComponent(item.url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs font-medium flex items-center gap-1 transition">
+                <i class="fa-solid fa-landmark text-amber-600"></i>
+                <span>Web魚拓で探す</span>
+              </a>
+              <button onclick="checkSingleItemLink('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium flex items-center gap-1 transition">
+                <i class="fa-solid fa-rotate text-slate-500"></i>
+                <span>再チェック</span>
+              </button>
+              <button onclick="markItemAsOk('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-xs font-medium flex items-center gap-1 transition">
+                <i class="fa-solid fa-check"></i>
+                <span>正常としてマーク</span>
+              </button>
+              <button onclick="deleteItemsWithUndo(['${item.id}'])" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1 ml-auto transition">
+                <i class="fa-regular fa-trash-can"></i>
+                <span>この1件を消去</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleCleanupItemSelection(id) {
+      if (state.cleanupSelectedIds.has(id)) state.cleanupSelectedIds.delete(id);
+      else state.cleanupSelectedIds.add(id);
+      updateCleanupSelectionUI();
+    }
+
+    function toggleCleanupSelectAll(checked) {
+      const issueItems = state.items.filter(i => !i.archived && (i.linkStatus === 'broken' || i.linkStatus === 'warning'));
+      state.cleanupSelectedIds.clear();
+      if (checked) issueItems.forEach(i => state.cleanupSelectedIds.add(i.id));
+      renderCleanupList();
+    }
+
+    function updateCleanupSelectionUI() {
+      const count = state.cleanupSelectedIds.size;
+      const btn = document.getElementById('cleanup-delete-selected-btn');
+      document.getElementById('cleanup-selected-count').textContent = count;
+      btn.classList.toggle('hidden', count === 0);
+    }
+
+    function markItemAsOk(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.linkStatus = 'ok';
+      item.linkStatusDetail = '目視確認済み（正常）';
+      item.lastCheckedAt = Date.now();
+      state.cleanupSelectedIds.delete(id);
+      saveState();
+      renderAll();
+      renderCleanupList();
+      showToast('正常としてマークしました', 'success');
+    }
+
+    function deleteSelectedCleanupItems() {
+      const ids = Array.from(state.cleanupSelectedIds);
+      if (ids.length === 0) return;
+      openConfirmModal(
+        '選択したサイトを消去',
+        `選択中の ${ids.length} 件のサイトを消去しますか？（消去後も直後8秒間は元に戻せます）`,
+        () => {
+          deleteItemsWithUndo(ids);
+          state.cleanupSelectedIds.clear();
+        }
+      );
+    }
+
+    function requestDeleteAllBrokenConfirm() {
+      const brokenIds = state.items
+        .filter(i => !i.archived && i.linkStatus === 'broken')
+        .map(i => i.id);
+      if (brokenIds.length === 0) return;
+
+      openConfirmModal(
+        'リンク切れ（確定）を一括消去',
+        `リンク切れと確定した ${brokenIds.length} 件のサイトをすべて消去します。よろしいですか？（要確認サイトは残ります）`,
+        () => {
+          deleteItemsWithUndo(brokenIds);
+          state.cleanupSelectedIds.clear();
+        }
+      );
+    }
+
+    // Undo対応の安全な削除処理
+    function deleteItemsWithUndo(ids) {
+      const idSet = new Set(ids);
+      const removed = state.items.filter(i => idSet.has(i.id));
+      if (removed.length === 0) return;
+
+      lastDeletedItems = removed;
+      state.items = state.items.filter(i => !idSet.has(i.id));
+      ids.forEach(id => {
+        state.selectedIds.delete(id);
+        state.cleanupSelectedIds.delete(id);
+      });
+
+      saveState();
+      renderAll();
+      if (!document.getElementById('cleanup-modal').classList.contains('hidden')) {
+        renderCleanupList();
+      }
+
+      showUndoToast(`${removed.length}件のサイトを消去しました`);
+    }
+
+    function undoLastDelete() {
+      if (!lastDeletedItems || lastDeletedItems.length === 0) return;
+      state.items = [...lastDeletedItems, ...state.items];
+      const count = lastDeletedItems.length;
+      lastDeletedItems = null;
+      if (undoTimeoutId) clearTimeout(undoTimeoutId);
+      saveState();
+      renderAll();
+      if (!document.getElementById('cleanup-modal').classList.contains('hidden')) {
+        renderCleanupList();
+      }
+      showToast(`${count}件のサイトを元に戻しました！`, 'success');
+    }
+
+    // -----------------------------------------------------------------------
+    // アイテム追加・編集・メタ自動取得・スクショ添付
+    // -----------------------------------------------------------------------
+    function openAddModal() {
+      document.getElementById('add-modal-title').textContent = 'サイトを保管する';
+      document.getElementById('item-id-input').value = '';
+      document.getElementById('item-url-input').value = '';
+      document.getElementById('item-title-input').value = '';
+      document.getElementById('item-memo-input').value = '';
+      document.getElementById('item-tags-input').value = '';
+      document.getElementById('item-image-input').value = '';
+      document.getElementById('meta-fetch-status').classList.add('hidden');
+      clearImagePreview();
+
+      populateFolderSelect('item-folder-select', state.folders.some(f => f.id === state.activeView) ? state.activeView : 'inbox');
+      renderPresetTags();
+      document.getElementById('add-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('item-url-input').focus(), 50);
+    }
+
+    function openEditModal(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById('add-modal-title').textContent = 'サイト情報を編集';
+      document.getElementById('item-id-input').value = item.id;
+      document.getElementById('item-url-input').value = item.url;
+      document.getElementById('item-title-input').value = item.title || '';
+      document.getElementById('item-memo-input').value = item.memo || '';
+      document.getElementById('item-tags-input').value = (item.tags || []).join(', ');
+      document.getElementById('item-image-input').value = item.image || '';
+      document.getElementById('meta-fetch-status').classList.add('hidden');
+
+      if (item.image) {
+        document.getElementById('item-image-preview').src = item.image;
+        document.getElementById('item-image-preview-wrap').classList.remove('hidden');
+      } else {
+        clearImagePreview();
+      }
+
+      populateFolderSelect('item-folder-select', item.folderId || 'inbox');
+      renderPresetTags();
+      document.getElementById('add-modal').classList.remove('hidden');
+    }
+
+    function populateFolderSelect(selectId, selectedValue) {
+      const sel = document.getElementById(selectId);
+      sel.innerHTML = `<option value="inbox">Inbox（未整理）</option>` +
+        state.folders.map(f => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');
+      sel.value = selectedValue || 'inbox';
+    }
+
+    function renderPresetTags() {
+      const container = document.getElementById('preset-tags-container');
+      container.innerHTML = PRESET_TAGS.map(tag => `
+        <button type="button" onclick="appendPresetTag('${tag}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-indigo-900/60 text-slate-600 dark:text-slate-300 hover:text-indigo-700 text-[11px] font-medium transition">
+          + ${tag}
+        </button>
+      `).join('');
+    }
+
+    function appendPresetTag(tag) {
+      const input = document.getElementById('item-tags-input');
+      const current = input.value.split(',').map(s => s.trim()).filter(Boolean);
+      if (!current.includes(tag)) {
+        current.push(tag);
+        input.value = current.join(', ');
+      }
+    }
+
+    function autoSuggestFolderFromUrl() {
+      const id = document.getElementById('item-id-input').value;
+      if (id) return; // 編集中は変更しない
+      const url = document.getElementById('item-url-input').value.trim();
+      if (!url) return;
+      const suggested = detectFolderByRules(url);
+      if (suggested !== 'inbox') {
+        document.getElementById('item-folder-select').value = suggested;
+      }
+    }
+
+    async function fetchMetadataForForm() {
+      const url = document.getElementById('item-url-input').value.trim();
+      if (!url) {
+        showToast('先にURLを入力してください', 'info');
+        return;
+      }
+      const btn = document.getElementById('fetch-meta-btn');
+      const statusEl = document.getElementById('meta-fetch-status');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 取得中...';
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = 'ページ情報を取得しています...';
+
+      try {
+        const res = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`);
+        const json = await res.json();
+        if (json.status === 'success' && json.data) {
+          const d = json.data;
+          if (d.title && !document.getElementById('item-title-input').value) {
+            document.getElementById('item-title-input').value = d.title;
+          }
+          if (d.description && !document.getElementById('item-memo-input').value) {
+            document.getElementById('item-memo-input').value = d.description;
+          }
+          if (d.image?.url) {
+            document.getElementById('item-image-input').value = d.image.url;
+            document.getElementById('item-image-preview').src = d.image.url;
+            document.getElementById('item-image-preview-wrap').classList.remove('hidden');
+          }
+          const suggested = detectFolderByRules(url, d.title || '');
+          if (suggested !== 'inbox' && !document.getElementById('item-id-input').value) {
+            document.getElementById('item-folder-select').value = suggested;
+          }
+          statusEl.textContent = '✅ タイトル・サムネイルを取得しました！';
+        } else {
+          statusEl.textContent = '⚠️ 自動取得できませんでした。手動で入力できます。';
+        }
+      } catch {
+        statusEl.textContent = '⚠️ 通信エラーのため自動取得できませんでした。';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> <span>自動取得</span>';
+      }
+    }
+
+    // スクリーンショット画像をCanvasで縮小しBase64保存
+    function handleScreenshotUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 640;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+          document.getElementById('item-image-input').value = dataUrl;
+          document.getElementById('item-image-preview').src = dataUrl;
+          document.getElementById('item-image-preview-wrap').classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearImagePreview() {
+      document.getElementById('item-image-input').value = '';
+      document.getElementById('item-image-preview').src = '';
+      document.getElementById('item-image-preview-wrap').classList.add('hidden');
+    }
+
+    function handleSaveItem(event) {
+      event.preventDefault();
+      const id = document.getElementById('item-id-input').value;
+      const url = document.getElementById('item-url-input').value.trim();
+      const title = document.getElementById('item-title-input').value.trim() || extractDomain(url);
+      const folderId = document.getElementById('item-folder-select').value;
+      const memo = document.getElementById('item-memo-input').value.trim();
+      const tags = document.getElementById('item-tags-input').value.split(',').map(s => s.trim()).filter(Boolean);
+      const image = document.getElementById('item-image-input').value.trim();
+
+      if (id) {
+        const item = state.items.find(i => i.id === id);
+        if (item) {
+          item.url = url;
+          item.title = title;
+          item.folderId = folderId;
+          item.memo = memo;
+          item.tags = tags;
+          item.image = image;
+        }
+        showToast('サイト情報を更新しました', 'success');
+      } else {
+        state.items.unshift({
+          id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          url,
+          title,
+          memo,
+          tags,
+          folderId,
+          image,
+          favorite: false,
+          archived: false,
+          createdAt: Date.now(),
+          linkStatus: 'unchecked',
+          linkStatusDetail: '',
+          lastCheckedAt: null,
+        });
+        showToast('サイトを保管しました！', 'success');
+      }
+
+      saveState();
+      closeModal('add-modal');
+      renderAll();
+    }
+
+    // 複数URL一括退避
+    function openBulkAddModal() {
+      document.getElementById('bulk-urls-textarea').value = '';
+      document.getElementById('bulk-add-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('bulk-urls-textarea').focus(), 50);
+    }
+
+    async function handleBulkAdd() {
+      const raw = document.getElementById('bulk-urls-textarea').value;
+      const urls = raw.split(/\r?\n/).map(s => s.trim()).filter(s => /^https?:\/\//i.test(s));
+      if (urls.length === 0) {
+        showToast('有効なURL（http:// または https://）を入力してください', 'error');
+        return;
+      }
+
+      const fetchMeta = document.getElementById('bulk-fetch-meta-checkbox').checked;
+      const btn = document.getElementById('bulk-add-submit-btn');
+      btn.disabled = true;
+      btn.textContent = `取り込み中 (0/${urls.length})...`;
+
+      let addedCount = 0;
+      for (const url of urls) {
+        let title = extractDomain(url);
+        let memo = '';
+        let image = '';
+
+        if (fetchMeta) {
+          try {
+            const res = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`);
+            const json = await res.json();
+            if (json.status === 'success' && json.data) {
+              title = json.data.title || title;
+              memo = json.data.description || '';
+              image = json.data.image?.url || '';
+            }
+          } catch {}
+        }
+
+        const folderId = detectFolderByRules(url, title);
+        state.items.unshift({
+          id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          url,
+          title,
+          memo,
+          tags: [],
+          folderId,
+          image,
+          favorite: false,
+          archived: false,
+          createdAt: Date.now(),
+          linkStatus: 'unchecked',
+          linkStatusDetail: '',
+          lastCheckedAt: null,
+        });
+        addedCount++;
+        btn.textContent = `取り込み中 (${addedCount}/${urls.length})...`;
+      }
+
+      saveState();
+      btn.disabled = false;
+      btn.textContent = 'まとめて保管する';
+      closeModal('bulk-add-modal');
+      renderAll();
+      showToast(`${addedCount}件のURLを保管しました！`, 'success');
+    }
+
+    // -----------------------------------------------------------------------
+    // カード操作・ドラッグ＆ドロップ・一括整理
+    // -----------------------------------------------------------------------
+    function toggleFavorite(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.favorite = !item.favorite;
+      saveState();
+      renderAll();
+    }
+
+    function toggleArchiveItem(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.archived = !item.archived;
+      saveState();
+      renderAll();
+      showToast(item.archived ? 'アーカイブへ移動しました' : 'アーカイブから戻しました', 'info');
+    }
+
+    function deleteSingleItem(id) {
+      deleteItemsWithUndo([id]);
+    }
+
+    function openExternalUrl(url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function openAllVisibleTabs() {
+      const items = getFilteredItems();
+      if (items.length === 0) {
+        showToast('開くサイトがありません', 'info');
+        return;
+      }
+      const limit = Math.min(items.length, 10);
+      openConfirmModal(
+        'まとめて開く',
+        `表示中のサイトを先頭から ${limit} 件、新しいタブで一括オープンしますか？（ブラウザのポップアップブロックにご注意ください）`,
+        () => {
+          items.slice(0, limit).forEach(i => window.open(i.url, '_blank', 'noopener,noreferrer'));
+        }
+      );
+    }
+
+    // ドラッグ＆ドロップ
+    function handleCardDragStart(event, itemId) {
+      event.dataTransfer.setData('text/plain', itemId);
+    }
+
+    function handleFolderDragOver(event) {
+      event.preventDefault();
+      event.currentTarget.classList.add('drag-over-folder');
+    }
+
+    function handleFolderDragLeave(event) {
+      event.currentTarget.classList.remove('drag-over-folder');
+    }
+
+    function handleFolderDrop(event, targetId) {
+      event.preventDefault();
+      event.currentTarget.classList.remove('drag-over-folder');
+      const itemId = event.dataTransfer.getData('text/plain');
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+
+      if (targetId === 'archive') {
+        item.archived = true;
+        showToast('アーカイブへ移動しました', 'info');
+      } else {
+        item.archived = false;
+        item.folderId = targetId;
+        const f = state.folders.find(x => x.id === targetId);
+        showToast(`「${f ? f.name : 'Inbox'}」へ移動しました`, 'success');
+      }
+      saveState();
+      renderAll();
+    }
+
+    // 一括整理モード
+    function toggleBulkSelectMode() {
+      state.bulkSelectMode = !state.bulkSelectMode;
+      state.selectedIds.clear();
+      const btn = document.getElementById('bulk-select-toggle-btn');
+      btn.classList.toggle('bg-indigo-600', state.bulkSelectMode);
+      btn.classList.toggle('text-white', state.bulkSelectMode);
+      renderAll();
+    }
+
+    function toggleItemSelection(id) {
+      if (state.selectedIds.has(id)) state.selectedIds.delete(id);
+      else state.selectedIds.add(id);
+      renderBulkActionBar();
+      renderCards();
+    }
+
+    function selectAllVisible() {
+      getFilteredItems().forEach(i => state.selectedIds.add(i.id));
+      renderAll();
+    }
+
+    function clearBulkSelection() {
+      state.selectedIds.clear();
+      renderAll();
+    }
+
+    function renderBulkActionBar() {
+      const bar = document.getElementById('bulk-action-bar');
+      if (!state.bulkSelectMode) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      document.getElementById('bulk-selected-count').textContent = `${state.selectedIds.size}件選択中`;
+      populateFolderSelect('bulk-move-folder-select', 'inbox');
+    }
+
+    function bulkMoveSelected() {
+      if (state.selectedIds.size === 0) return;
+      const targetFolder = document.getElementById('bulk-move-folder-select').value;
+      state.items.forEach(i => {
+        if (state.selectedIds.has(i.id)) {
+          i.folderId = targetFolder;
+          i.archived = false;
+        }
+      });
+      const count = state.selectedIds.size;
+      state.selectedIds.clear();
+      saveState();
+      renderAll();
+      showToast(`${count}件を移動しました`, 'success');
+    }
+
+    function bulkArchiveSelected() {
+      if (state.selectedIds.size === 0) return;
+      state.items.forEach(i => {
+        if (state.selectedIds.has(i.id)) i.archived = true;
+      });
+      const count = state.selectedIds.size;
+      state.selectedIds.clear();
+      saveState();
+      renderAll();
+      showToast(`${count}件をアーカイブしました`, 'info');
+    }
+
+    function bulkDeleteSelected() {
+      const ids = Array.from(state.selectedIds);
+      if (ids.length === 0) return;
+      openConfirmModal('一括削除の確認', `選択中の ${ids.length} 件を削除しますか？`, () => {
+        deleteItemsWithUndo(ids);
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // フォルダ管理・自動振り分けルール管理
+    // -----------------------------------------------------------------------
+    function openFolderModal(folderId = null) {
+      const folder = folderId ? state.folders.find(f => f.id === folderId) : null;
+      document.getElementById('folder-modal-title').textContent = folder ? 'フォルダを編集' : '新規フォルダ作成';
+      document.getElementById('folder-id-input').value = folder ? folder.id : '';
+      document.getElementById('folder-name-input').value = folder ? folder.name : '';
+      state.editingFolderIcon = folder ? folder.icon : FOLDER_ICONS[0];
+      state.editingFolderColor = folder ? folder.color : FOLDER_COLORS[0];
+
+      renderFolderPickers();
+      document.getElementById('folder-modal').classList.remove('hidden');
+    }
+
+    function renderFolderPickers() {
+      document.getElementById('folder-icon-picker').innerHTML = FOLDER_ICONS.map(ic => `
+        <button type="button" onclick="state.editingFolderIcon='${ic}'; renderFolderPickers();" class="p-2.5 rounded-xl border ${state.editingFolderIcon === ic ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600' : 'border-slate-200 dark:border-slate-700 text-slate-500'} flex items-center justify-center">
+          <i class="fa-solid ${ic}"></i>
+        </button>
+      `).join('');
+
+      document.getElementById('folder-color-picker').innerHTML = FOLDER_COLORS.map(col => `
+        <button type="button" onclick="state.editingFolderColor='${col}'; renderFolderPickers();" class="w-7 h-7 rounded-full ${state.editingFolderColor === col ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white' : ''}" style="background:${col}"></button>
+      `).join('');
+    }
+
+    function handleSaveFolder(event) {
+      event.preventDefault();
+      const id = document.getElementById('folder-id-input').value;
+      const name = document.getElementById('folder-name-input').value.trim();
+      if (!name) return;
+
+      if (id) {
+        const f = state.folders.find(x => x.id === id);
+        if (f) {
+          f.name = name;
+          f.icon = state.editingFolderIcon;
+          f.color = state.editingFolderColor;
+        }
+      } else {
+        state.folders.push({
+          id: 'f_' + Date.now(),
+          name,
+          icon: state.editingFolderIcon,
+          color: state.editingFolderColor,
+        });
+      }
+      saveState();
+      closeModal('folder-modal');
+      renderAll();
+      showToast('フォルダを保存しました', 'success');
+    }
+
+    function requestDeleteFolder(folderId) {
+      const f = state.folders.find(x => x.id === folderId);
+      if (!f) return;
+      openConfirmModal(
+        'フォルダを削除',
+        `フォルダ「${f.name}」を削除しますか？中のサイトは削除されずInboxへ移動します。`,
+        () => {
+          state.folders = state.folders.filter(x => x.id !== folderId);
+          state.items.forEach(i => { if (i.folderId === folderId) i.folderId = 'inbox'; });
+          if (state.activeView === folderId) state.activeView = 'inbox';
+          saveState();
+          renderAll();
+          showToast('フォルダを削除しました', 'info');
+        }
+      );
+    }
+
+    function openRulesModal() {
+      populateFolderSelect('rule-folder-select', state.folders[0]?.id || 'inbox');
+      renderRulesList();
+      document.getElementById('rules-modal').classList.remove('hidden');
+    }
+
+    function renderRulesList() {
+      const list = document.getElementById('rules-list');
+      if (state.rules.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">ルールはまだ登録されていません</p>';
+        return;
+      }
+      list.innerHTML = state.rules.map(r => {
+        const f = state.folders.find(x => x.id === r.folderId);
+        return `
+          <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-mono font-semibold text-indigo-600 dark:text-indigo-400 truncate">${escapeHtml(r.keyword)}</span>
+              <i class="fa-solid fa-arrow-right text-slate-400 text-[10px]"></i>
+              <span class="font-medium truncate">${f ? escapeHtml(f.name) : 'Inbox'}</span>
+            </div>
+            <button onclick="deleteRule('${r.id}')" class="p-1 text-slate-400 hover:text-rose-600"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleAddRule(event) {
+      event.preventDefault();
+      const keyword = document.getElementById('rule-keyword-input').value.trim();
+      const folderId = document.getElementById('rule-folder-select').value;
+      if (!keyword) return;
+      state.rules.push({ id: 'r_' + Date.now(), keyword, folderId });
+      document.getElementById('rule-keyword-input').value = '';
+      saveState();
+      renderRulesList();
+      showToast('自動振り分けルールを追加しました', 'success');
+    }
+
+    function deleteRule(id) {
+      state.rules = state.rules.filter(r => r.id !== id);
+      saveState();
+      renderRulesList();
+    }
+
+    // -----------------------------------------------------------------------
+    // JSONバックアップ書出・読込
+    // -----------------------------------------------------------------------
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify({ items: state.items, folders: state.folders, rules: state.rules }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tabshelf-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSONバックアップを書き出しました', 'success');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.items)) throw new Error('Invalid format');
+          state.items = parsed.items;
+          if (Array.isArray(parsed.folders)) state.folders = parsed.folders;
+          if (Array.isArray(parsed.rules)) state.rules = parsed.rules;
+          saveState();
+          renderAll();
+          showToast('バックアップを読み込みました！', 'success');
+        } catch {
+          showToast('JSONファイルの形式が正しくありません', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // -----------------------------------------------------------------------
+    // UIヘルパー（ビュー切替・検索・モーダル・トースト）
+    // -----------------------------------------------------------------------
+    function selectView(viewId) {
+      state.activeView = viewId;
+      state.selectedIds.clear();
+      toggleMobileSidebar(false);
+      renderAll();
+    }
+
+    function handleSearch(val) {
+      state.searchQuery = val;
+      document.getElementById('search-clear-btn').classList.toggle('hidden', !val);
+      renderMainHeader();
+      renderCards();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      handleSearch('');
+    }
+
+    function handleSortChange(val) {
+      state.sortBy = val;
+      renderCards();
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      const gBtn = document.getElementById('view-grid-btn');
+      const lBtn = document.getElementById('view-list-btn');
+      const activeCls = 'px-2.5 py-1 rounded-lg text-xs transition bg-white dark:bg-slate-700 shadow-xs text-indigo-600 dark:text-indigo-300';
+      const inactiveCls = 'px-2.5 py-1 rounded-lg text-xs transition text-slate-500 dark:text-slate-400';
+      gBtn.className = mode === 'grid' ? activeCls : inactiveCls;
+      lBtn.className = mode === 'list' ? activeCls : inactiveCls;
+      renderCards();
+    }
+
+    function toggleMobileSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('mobile-sidebar-backdrop');
+      sb.classList.toggle('-translate-x-full', !open);
+      bd.classList.toggle('hidden', !open);
+    }
+
+    function toggleLinkCheckMenu(event) {
+      event.stopPropagation();
+      document.getElementById('link-check-dropdown').classList.toggle('hidden');
+    }
+
+    function closeAllDropdowns() {
+      document.getElementById('link-check-dropdown').classList.add('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function openConfirmModal(title, message, onOk) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-message').textContent = message;
+      confirmCallback = onOk;
+      document.getElementById('confirm-modal-ok-btn').onclick = () => {
+        const cb = confirmCallback;
+        closeConfirmModal();
+        if (cb) cb();
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      confirmCallback = null;
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 dark:bg-slate-700 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
+    }
+
+    function showUndoToast(message) {
+      const container = document.getElementById('toast-container');
+      // 既存のUndoトーストがあれば削除
+      const old = document.getElementById('undo-toast-el');
+      if (old) old.remove();
+      if (undoTimeoutId) clearTimeout(undoTimeoutId);
+
+      const el = document.createElement('div');
+      el.id = 'undo-toast-el';
+      el.className = 'pointer-events-auto px-4 py-3 rounded-xl shadow-xl bg-slate-900 dark:bg-slate-800 text-white border border-slate-700 text-xs font-semibold flex items-center justify-between gap-4 w-full';
+      el.innerHTML = `
+        <span><i class="fa-regular fa-trash-can text-rose-400 mr-1.5"></i>${escapeHtml(message)}</span>
+        <button onclick="undoLastDelete(); document.getElementById('undo-toast-el')?.remove();" class="px-3 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-bold shrink-0 transition">
+          元に戻す
+        </button>
+      `;
+      container.appendChild(el);
+
+      undoTimeoutId = setTimeout(() => {
+        el.remove();
+        lastDeletedItems = null;
+      }, 8000);
+    }
+
+    // グローバルクリックでドロップダウンを閉じる
+    document.addEventListener('click', () => closeAllDropdowns());
+
+    // 起動時初期化
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadState();
+      renderAll();
+    });
+  </script>
+</body>
+<script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+    }
+  </script>
+</html>
