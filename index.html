@@ -5,6 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TabShelf（タブシェルフ） - ビジュアル・タブ保管庫</title>
 
+  <!-- =====================================================================
+       ★ Firebase クラウド同期 設定枠（本番公開時はここに貼り付けるだけ！）
+       ===================================================================== -->
+  <script>
+    /**
+     * ご自身の Firebase プロジェクトの「firebaseConfig」を下の null と差し替えてください。
+     * 未設定（null）のままでも、自動でローカル専用モード（ブラウザ内保存）として動作します。
+     *
+     * 【貼り付け例】
+     * window.TABSHELF_FIREBASE_CONFIG = {
+     *   apiKey: "AIzaSy...",
+     *   authDomain: "your-app.firebaseapp.com",
+     *   projectId: "your-app",
+     *   storageBucket: "your-app.firebasestorage.app",
+     *   messagingSenderId: "1234567890",
+     *   appId: "1:1234567890:web:abcdef"
+     * };
+     */
+    window.TABSHELF_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBRWx5w003hB7s54fERCgle4aqfRWQ8Jn0",
+  authDomain: "tabshelf-app-c4602.firebaseapp.com",
+  projectId: "tabshelf-app-c4602",
+  storageBucket: "tabshelf-app-c4602.firebasestorage.app",
+  messagingSenderId: "1008734631916",
+  appId: "1:1008734631916:web:cff71e2c7175349d7472c9"
+};
+  </script>
+
   <!-- PWA向けメタタグ -->
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#4F46E5" />
@@ -208,6 +236,16 @@
 
         <!-- ヘッダー右側アクション -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- クラウド同期ステータスバッジ -->
+          <button
+            id="sync-status-btn"
+            onclick="openSyncModal()"
+            class="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition"
+            title="クラウド同期設定を開く"
+          >
+            <span id="sync-status-text">💾 ローカル</span>
+          </button>
+
           <button
             onclick="openBookmarkletModal()"
             class="px-2.5 sm:px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition"
@@ -879,6 +917,7 @@
             class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:border-indigo-500"
           />
           <p class="text-[11px] text-slate-400 mt-1">※現在開いているURLが自動入力されています。公開URLが違う場合は書き換えてください。</p>
+          <p id="bookmarklet-sync-note" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1 hidden"></p>
         </div>
 
         <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
@@ -927,6 +966,88 @@
     </div>
   </div>
 
+  <!-- 11. クラウド同期設定モーダル -->
+  <div id="sync-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-sky-50/70 dark:bg-sky-950/30">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/60 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+            <i class="fa-solid fa-cloud"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">☁️ クラウド自動同期設定</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">iPhone全画面PWA・Safariブックマークレット・PC間で自動同期</p>
+          </div>
+        </div>
+        <button onclick="closeModal('sync-modal')" class="p-2 rounded-lg text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- 接続ステータス -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-semibold text-slate-400">現在の接続状態</div>
+            <div id="sync-modal-status-label" class="text-sm font-bold text-slate-800 dark:text-slate-100 mt-0.5">💾 ローカル専用モード</div>
+            <div id="sync-modal-last-synced" class="text-[11px] text-slate-400 mt-0.5"></div>
+          </div>
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer shrink-0">
+            <input type="checkbox" id="sync-enabled-toggle" onchange="toggleCloudSyncEnabled(this.checked)" class="rounded text-indigo-600" />
+            <span>同期ON</span>
+          </label>
+        </div>
+
+        <!-- 現在の本棚ID -->
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-700 dark:text-slate-200">現在の「本棚ID（同期コード）」</label>
+          <div class="flex gap-2">
+            <input type="text" id="current-shelf-id-display" readonly class="flex-1 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-indigo-700 dark:text-indigo-300 outline-none" />
+            <button type="button" onclick="copyCurrentShelfId()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 transition">
+              <i class="fa-regular fa-copy mr-1"></i>コピー
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="generateNewShelfId()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold transition">
+              <i class="fa-solid fa-shuffle mr-1"></i>新しいIDを発行
+            </button>
+            <button type="button" onclick="triggerManualSyncNow()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+              <i class="fa-solid fa-rotate mr-1"></i>今すぐ同期
+            </button>
+          </div>
+        </div>
+
+        <!-- 別端末の本棚IDに接続 -->
+        <div class="p-4 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 space-y-2.5">
+          <label class="block text-xs font-bold text-indigo-900 dark:text-indigo-200">別端末の本棚ID（または任意の合言葉）に接続</label>
+          <div class="flex gap-2">
+            <input type="text" id="join-shelf-id-input" placeholder="例: shelf-xxxx-xxxx" class="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-xs font-mono outline-none focus:border-indigo-500" />
+            <button type="button" onclick="connectToInputShelfId()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 transition">
+              接続＆統合
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            今この端末にあるデータとクラウドのデータを安全にマージ（統合）してから同期を開始します。
+          </p>
+        </div>
+
+        <!-- iPhone連携ガイド -->
+        <div class="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 space-y-1.5 text-xs text-amber-900 dark:text-amber-200">
+          <div class="font-bold"><i class="fa-solid fa-mobile-screen-button mr-1.5"></i>iPhone全画面PWA × Safariブックマークレット連携のコツ</div>
+          <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
+            <li>ホーム画面アイコンから開いた TabShelf でこの「本棚ID」を確認します。</li>
+            <li>「🔖 ブックマークレット設定」を開くと、この本棚IDが自動埋め込みされたコードが作られます。</li>
+            <li>Safariでそのブックマークレットから保存するとクラウドへ即保存され、ホーム画面のTabShelfを開いた瞬間に自動反映されます！</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+        <button onclick="closeModal('sync-modal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold transition">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- トースト通知エリア -->
   <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 w-[92%] max-w-md pointer-events-none"></div>
 
@@ -939,6 +1060,8 @@
     // -----------------------------------------------------------------------
     const STORAGE_KEY = 'tabshelf_v3_data';
     const THEME_KEY = 'tabshelf_theme';
+    const SYNC_KEY_STORAGE = 'tabshelf_sync_key';
+    const SYNC_ENABLED_STORAGE = 'tabshelf_sync_enabled';
 
     const PRESET_TAGS = ['後で読む', '比較検討', '後で買う', '参考デザイン', '推し活', '仕事・調べ物', '保存版'];
     const FOLDER_ICONS = ['fa-folder', 'fa-bag-shopping', 'fa-play', 'fa-utensils', 'fa-code', 'fa-newspaper', 'fa-plane', 'fa-star', 'fa-music', 'fa-book', 'fa-heart', 'fa-lightbulb'];
@@ -1087,6 +1210,7 @@
       people: [],
       rules: [],
       settings: { autoCreatePersonOnSave: true },
+      updatedAt: 0,
       activeView: 'all', // 'all' | 'inbox' | 'people_all' | 'broken' | 'archive' | folderId | 'person:' + personId
       searchQuery: '',
       peopleFilterQuery: '',
@@ -1112,6 +1236,165 @@
     let undoTimeoutId = null;
     let pendingImportData = null;
 
+    // クラウド同期状態
+    const syncState = {
+      shelfId: '',
+      enabled: true,
+      status: 'local', // 'local' | 'connecting' | 'synced' | 'syncing' | 'off' | 'error'
+      lastSyncedAt: null,
+      isApplyingRemote: false,
+      debounceTimer: null,
+      fromBookmarkletSession: false,
+    };
+
+    function generateRandomShelfId() {
+      const part = () => Math.random().toString(36).slice(2, 6);
+      return `shelf-${part()}-${part()}`;
+    }
+
+    function sanitizeShelfId(raw) {
+      return String(raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    }
+
+    function initShelfId() {
+      let saved = sanitizeShelfId(localStorage.getItem(SYNC_KEY_STORAGE));
+      if (!saved) {
+        saved = generateRandomShelfId();
+        localStorage.setItem(SYNC_KEY_STORAGE, saved);
+      }
+      syncState.shelfId = saved;
+      const savedEnabled = localStorage.getItem(SYNC_ENABLED_STORAGE);
+      syncState.enabled = savedEnabled === null ? true : savedEnabled === 'true';
+    }
+
+    function updateSyncStatusUI(status, detail = '') {
+      syncState.status = status;
+      const btn = document.getElementById('sync-status-btn');
+      const textEl = document.getElementById('sync-status-text');
+      const modalLabel = document.getElementById('sync-modal-status-label');
+      const lastEl = document.getElementById('sync-modal-last-synced');
+
+      const map = {
+        synced: { text: '☁️ 同期OK', cls: 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' },
+        syncing: { text: '🔄 同期中...', cls: 'bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800' },
+        connecting: { text: '🔄 接続中...', cls: 'bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800' },
+        off: { text: '⚠️ 同期オフ', cls: 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' },
+        local: { text: '💾 ローカル', cls: 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700' },
+        error: { text: '⚠️ 同期オフ', cls: 'bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800' },
+      };
+      const conf = map[status] || map.local;
+      if (btn && textEl) {
+        btn.className = `px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition ${conf.cls}`;
+        textEl.textContent = conf.text;
+      }
+      if (modalLabel) modalLabel.textContent = detail ? `${conf.text}（${detail}）` : conf.text;
+      if (lastEl) {
+        lastEl.textContent = syncState.lastSyncedAt ? `最終同期: ${formatDateTime(syncState.lastSyncedAt)}` : '';
+      }
+    }
+
+    function openSyncModal() {
+      document.getElementById('current-shelf-id-display').value = syncState.shelfId;
+      document.getElementById('sync-enabled-toggle').checked = syncState.enabled;
+      document.getElementById('join-shelf-id-input').value = '';
+      updateSyncStatusUI(syncState.status);
+      document.getElementById('sync-modal').classList.remove('hidden');
+    }
+
+    function copyCurrentShelfId() {
+      const input = document.getElementById('current-shelf-id-display');
+      input.select();
+      input.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('本棚IDをコピーしました！', 'success');
+      } catch {
+        showToast('テキストを長押ししてコピーしてください', 'info');
+      }
+    }
+
+    function generateNewShelfId() {
+      const nextId = generateRandomShelfId();
+      syncState.shelfId = nextId;
+      localStorage.setItem(SYNC_KEY_STORAGE, nextId);
+      document.getElementById('current-shelf-id-display').value = nextId;
+      if (window.TabShelfCloud && syncState.enabled) {
+        window.TabShelfCloud.connectShelf(nextId, true);
+      }
+      showToast(`新しい本棚ID「${nextId}」を発行しました`, 'success');
+    }
+
+    function connectToInputShelfId() {
+      const raw = document.getElementById('join-shelf-id-input').value;
+      const clean = sanitizeShelfId(raw);
+      if (!clean || clean.length < 4) {
+        showToast('4文字以上の英数字・ハイフンで本棚IDを入力してください', 'error');
+        return;
+      }
+      syncState.shelfId = clean;
+      localStorage.setItem(SYNC_KEY_STORAGE, clean);
+      document.getElementById('current-shelf-id-display').value = clean;
+      document.getElementById('join-shelf-id-input').value = '';
+      syncState.enabled = true;
+      localStorage.setItem(SYNC_ENABLED_STORAGE, 'true');
+      document.getElementById('sync-enabled-toggle').checked = true;
+      if (window.TabShelfCloud) {
+        window.TabShelfCloud.connectShelf(clean, true);
+        showToast(`本棚ID「${clean}」へ接続・統合しています...`, 'info');
+      } else {
+        showToast(`本棚IDを「${clean}」に設定しました（Firebase設定後に同期されます）`, 'info');
+      }
+    }
+
+    function toggleCloudSyncEnabled(enabled) {
+      syncState.enabled = enabled;
+      localStorage.setItem(SYNC_ENABLED_STORAGE, String(enabled));
+      if (!enabled) {
+        if (window.TabShelfCloud) window.TabShelfCloud.disconnect();
+        updateSyncStatusUI('off', '手動でオフ');
+        showToast('クラウド同期をオフにしました（ローカル保存のみ）', 'info');
+      } else if (window.TabShelfCloud) {
+        window.TabShelfCloud.connectShelf(syncState.shelfId, true);
+      }
+    }
+
+    async function triggerManualSyncNow() {
+      if (!window.TabShelfCloud || !syncState.enabled) {
+        showToast('Firebaseが未設定、または同期がオフになっています', 'info');
+        return;
+      }
+      await window.TabShelfCloud.pushNow();
+      showToast('☁️ クラウドへ最新データを同期しました', 'success');
+    }
+
+    function scheduleCloudSync() {
+      if (syncState.isApplyingRemote || !syncState.enabled || !window.TabShelfCloud) return;
+      if (syncState.debounceTimer) clearTimeout(syncState.debounceTimer);
+      syncState.debounceTimer = setTimeout(() => {
+        window.TabShelfCloud.pushNow();
+      }, 600);
+    }
+
+    function mergeRemotePayloadSafely(remote) {
+      if (!remote || typeof remote !== 'object') return;
+      // タイムスタンプが古い・同一なら無視して更新ループを防止
+      if (remote.updatedAt && remote.updatedAt <= state.updatedAt) return;
+
+      syncState.isApplyingRemote = true;
+      try {
+        if (Array.isArray(remote.items)) state.items = remote.items;
+        if (Array.isArray(remote.folders)) state.folders = remote.folders;
+        if (Array.isArray(remote.people)) state.people = remote.people;
+        if (Array.isArray(remote.rules)) state.rules = remote.rules;
+        if (remote.settings) state.settings = { ...state.settings, ...remote.settings };
+        state.updatedAt = remote.updatedAt || Date.now();
+        saveState({ skipCloud: true });
+        renderAll();
+      } finally {
+        syncState.isApplyingRemote = false;
+      }
+    }
+
     // -----------------------------------------------------------------------
     // 永続化・テーマ
     // -----------------------------------------------------------------------
@@ -1131,14 +1414,16 @@
           state.people = Array.isArray(parsed.people) ? parsed.people : [...DEFAULT_PEOPLE];
           state.rules = Array.isArray(parsed.rules) ? parsed.rules : [...DEFAULT_RULES];
           state.settings = parsed.settings ? { autoCreatePersonOnSave: true, ...parsed.settings } : { autoCreatePersonOnSave: true };
+          state.updatedAt = parsed.updatedAt || 0;
           state.items.forEach(i => { if (!Array.isArray(i.personIds)) i.personIds = []; });
         } else {
           state.items = createInitialSampleItems();
           state.folders = [...DEFAULT_FOLDERS];
           state.people = [...DEFAULT_PEOPLE];
           state.rules = [...DEFAULT_RULES];
+          state.updatedAt = 1;
         }
-        saveState();
+        saveState({ skipCloud: true });
       } catch (e) {
         console.error('loadState error:', e);
         state.items = createInitialSampleItems();
@@ -1148,15 +1433,22 @@
       }
     }
 
-    function saveState() {
+    function saveState(options = {}) {
       try {
+        if (!options.skipCloud) {
+          state.updatedAt = Date.now();
+        }
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           items: state.items,
           folders: state.folders,
           people: state.people,
           rules: state.rules,
           settings: state.settings,
+          updatedAt: state.updatedAt,
         }));
+        if (!options.skipCloud) {
+          scheduleCloudSync();
+        }
       } catch (e) {
         console.error('saveState error:', e);
         showToast('保存容量の上限に達しました。不要な画像を削除してください。', 'error');
@@ -2372,7 +2664,7 @@
       showToast('画像をクリアし、自動アイコンカバーに戻しました', 'info');
     }
 
-    function handleSaveItem(event) {
+    async function handleSaveItem(event) {
       event.preventDefault();
       handleUrlInputChange();
       const id = document.getElementById('item-id-input').value;
@@ -2437,12 +2729,20 @@
           linkStatusDetail: '',
           lastCheckedAt: null,
         });
-        showToast('サイトを保管しました！', 'success');
       }
 
       saveState();
+      const wasBookmarklet = syncState.fromBookmarkletSession;
+      syncState.fromBookmarkletSession = false;
       closeAddModal();
       renderAll();
+
+      if (wasBookmarklet && window.TabShelfCloud && syncState.enabled && syncState.status === 'synced') {
+        await window.TabShelfCloud.pushNow();
+        showToast('☁️ クラウドに保存しました！ホーム画面のTabShelfを開くと自動で反映されます', 'success');
+      } else if (!id) {
+        showToast('サイトを保管しました！', 'success');
+      }
     }
 
     // -----------------------------------------------------------------------
@@ -2450,21 +2750,25 @@
     // -----------------------------------------------------------------------
     function openBulkAddModal() {
       document.getElementById('bulk-urls-textarea').value = '';
-      document.getElementById('bulk-auto-person-checkbox').checked = state.settings.autoCreatePersonOnSave;
       document.getElementById('bulk-add-modal').classList.remove('hidden');
       setTimeout(() => document.getElementById('bulk-urls-textarea').focus(), 50);
     }
 
     async function handleBulkAdd() {
       const raw = document.getElementById('bulk-urls-textarea').value;
-      const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-      const entries = [];
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsedEntries = [];
+
       for (const line of lines) {
-        const parsed = parseSharedText(line);
-        if (/^https?:\/\//i.test(parsed.url)) entries.push(parsed);
+        const { url, title } = parseSharedText(line);
+        const normalized = normalizeUrlInput(url);
+        if (/^https?:\/\//i.test(normalized)) {
+          parsedEntries.push({ url: normalized, title });
+        }
       }
-      if (entries.length === 0) {
-        showToast('有効なURLを入力してください', 'error');
+
+      if (parsedEntries.length === 0) {
+        showToast('有効なURLが見つかりませんでした', 'error');
         return;
       }
 
@@ -2472,10 +2776,11 @@
       const autoPerson = document.getElementById('bulk-auto-person-checkbox').checked;
       const btn = document.getElementById('bulk-add-submit-btn');
       btn.disabled = true;
-      btn.textContent = `取り込み中 (0/${entries.length})...`;
 
       let addedCount = 0;
-      for (const entry of entries) {
+      for (let i = 0; i < parsedEntries.length; i++) {
+        const entry = parsedEntries[i];
+        btn.textContent = `保管中... (${i + 1}/${parsedEntries.length})`;
         let title = entry.title || '';
         let memo = '';
         let image = '';
@@ -2483,50 +2788,49 @@
         if (fetchMeta) {
           const meta = await fetchUrlMetadataMultiStage(entry.url);
           if (meta.ok) {
-            if (!title && meta.title) title = meta.title;
-            memo = (meta.description || '').slice(0, 200);
-            image = meta.image || ''; // 自動スクショは絶対に入れない
+            if (!title && meta.title && !isBlockedOrVerificationText(meta.title)) title = meta.title;
+            if (meta.description && !isBlockedOrVerificationText(meta.description)) memo = meta.description.slice(0, 220);
+            if (meta.image && !isSuspiciousImageUrl(meta.image)) image = meta.image;
           }
         }
         if (!title) title = smartExtractFromUrl(entry.url).title;
 
         const folderId = detectFolderByRules(entry.url, title);
         const detectRes = detectPeopleFromText(entry.url, title, memo);
-        const pIds = new Set(detectRes.matchedPersonIds);
+        const personIds = new Set(detectRes.matchedPersonIds);
         if (autoPerson) {
           detectRes.newNames.forEach(n => {
             const pid = ensurePersonByName(n.name, n.category);
-            if (pid) pIds.add(pid);
+            if (pid) personIds.add(pid);
           });
         }
 
         state.items.unshift({
-          id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '_' + i,
           url: entry.url,
           title,
           memo,
           tags: [],
           folderId,
-          personIds: Array.from(pIds),
-          isPersonFeature: detectRes.isFeature || pIds.size > 0,
+          personIds: Array.from(personIds),
+          isPersonFeature: detectRes.isFeature || personIds.size > 0,
           image,
           favorite: false,
           archived: false,
-          createdAt: Date.now(),
+          createdAt: Date.now() - i,
           linkStatus: 'unchecked',
           linkStatusDetail: '',
           lastCheckedAt: null,
         });
         addedCount++;
-        btn.textContent = `取り込み中 (${addedCount}/${entries.length})...`;
       }
 
-      saveState();
       btn.disabled = false;
       btn.textContent = 'まとめて保管する';
+      saveState();
       closeModal('bulk-add-modal');
       renderAll();
-      showToast(`${addedCount}件のURLを保管しました！`, 'success');
+      showToast(`${addedCount}件のサイトを一括保管しました！`, 'success');
     }
 
     // -----------------------------------------------------------------------
@@ -2539,23 +2843,45 @@
 
     function runPersonScan() {
       const scope = document.querySelector('input[name="scan-scope"]:checked')?.value || 'unassigned';
-      const targets = state.items.filter(i => !i.archived && (scope === 'all' || !i.personIds || i.personIds.length === 0));
-      const proposals = [];
+      const targets = state.items.filter(i => {
+        if (i.archived) return false;
+        if (scope === 'unassigned') return !Array.isArray(i.personIds) || i.personIds.length === 0;
+        return true;
+      });
 
+      const proposals = [];
       for (const item of targets) {
         const res = detectPeopleFromText(item.url, item.title, item.memo);
-        const existingToAdd = res.matchedPersonIds.filter(pid => !(item.personIds || []).includes(pid));
-        if (existingToAdd.length > 0 || res.newNames.length > 0) {
+        res.matchedPersonIds.forEach(pid => {
+          if (Array.isArray(item.personIds) && item.personIds.includes(pid)) return;
+          const p = state.people.find(x => x.id === pid);
+          if (!p) return;
           proposals.push({
+            id: `prop_ex_${item.id}_${pid}`,
             itemId: item.id,
-            title: item.title,
-            url: item.url,
+            itemTitle: item.title,
+            itemUrl: item.url,
+            type: 'existing',
+            personId: pid,
+            personName: p.name,
+            category: p.category,
             checked: true,
-            existingPersonIds: existingToAdd,
-            newPersonName: res.newNames[0]?.name || '',
-            newPersonCategory: res.newNames[0]?.category || 'actor',
           });
-        }
+        });
+
+        res.newNames.forEach((n, idx) => {
+          proposals.push({
+            id: `prop_new_${item.id}_${idx}`,
+            itemId: item.id,
+            itemTitle: item.title,
+            itemUrl: item.url,
+            type: 'new',
+            personId: null,
+            personName: n.name,
+            category: n.category,
+            checked: true,
+          });
+        });
       }
 
       state.scanProposals = proposals;
@@ -2564,98 +2890,136 @@
 
     function renderPersonScanResults() {
       const container = document.getElementById('person-scan-results');
+      const applyBtn = document.getElementById('apply-person-scan-btn');
+      const selectedCount = state.scanProposals.filter(p => p.checked).length;
+
+      applyBtn.disabled = selectedCount === 0;
+      applyBtn.classList.toggle('opacity-50', selectedCount === 0);
+
       if (state.scanProposals.length === 0) {
         container.innerHTML = `
           <div class="py-12 text-center text-slate-400">
-            <i class="fa-solid fa-check-circle text-3xl text-emerald-500 mb-2"></i>
-            <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">新しく振り分け候補となる人物特集は見つかりませんでした</p>
+            <i class="fa-solid fa-circle-check text-3xl text-emerald-500 mb-2"></i>
+            <p class="text-sm font-bold text-slate-700 dark:text-slate-200">新しく自動仕分けできる人物特集は見つかりませんでした</p>
+            <p class="text-xs mt-1">すべての人物特集が整理済みか、タイトル・メモに人物名が含まれていません。</p>
           </div>
         `;
         return;
       }
 
       container.innerHTML = state.scanProposals.map((p, idx) => {
-        const existingLabels = p.existingPersonIds.map(pid => state.people.find(x => x.id === pid)?.name).filter(Boolean);
+        const cat = PERSON_CATEGORIES[p.category] || PERSON_CATEGORIES.other;
         return `
-          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-start gap-3">
-            <input type="checkbox" ${p.checked ? 'checked' : ''} onchange="state.scanProposals[${idx}].checked = this.checked" class="mt-1 rounded text-amber-600" />
-            <div class="flex-1 min-w-0 space-y-2">
-              <div class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(p.title)}</div>
-              <div class="flex flex-wrap items-center gap-2 text-xs">
-                ${existingLabels.map(n => `<span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 font-bold">既存へ追加: 🌟 ${escapeHtml(n)}</span>`).join('')}
-                ${p.newPersonName ? `
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">新規作成:</span>
-                    <input type="text" value="${escapeHtml(p.newPersonName)}" oninput="state.scanProposals[${idx}].newPersonName = this.value" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-xs w-36 outline-none focus:border-amber-500" />
-                  </div>
-                ` : ''}
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border ${p.checked ? 'border-amber-300 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700 opacity-60'} flex items-start gap-3">
+            <input type="checkbox" ${p.checked ? 'checked' : ''} onchange="toggleScanProposal(${idx}, this.checked)" class="mt-1 rounded text-amber-600" />
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${p.type === 'new' ? 'bg-amber-500 text-white' : 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'}">
+                  ${p.type === 'new' ? '✨ 新規フォルダ作成' : '既存フォルダへ追加'}
+                </span>
+                ${p.type === 'new' ? `
+                  <input type="text" value="${escapeHtml(p.personName)}" oninput="updateScanProposalName(${idx}, this.value)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-xs font-bold outline-none" />
+                ` : `
+                  <span class="text-xs font-bold text-slate-800 dark:text-slate-100">${cat.emoji} ${escapeHtml(p.personName)}</span>
+                `}
               </div>
+              <div class="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">${escapeHtml(p.itemTitle)}</div>
+              <div class="text-[11px] text-slate-400 truncate">${escapeHtml(p.itemUrl)}</div>
             </div>
           </div>
         `;
       }).join('');
     }
 
-    function applyPersonScanResults() {
-      const selected = state.scanProposals.filter(p => p.checked);
-      if (selected.length === 0) {
-        showToast('適用する項目を選択してください', 'info');
-        return;
+    function toggleScanProposal(idx, checked) {
+      if (state.scanProposals[idx]) {
+        state.scanProposals[idx].checked = checked;
+        renderPersonScanResults();
       }
-      saveUndoSnapshot('人物の自動仕分けを元に戻しました');
-      let applied = 0;
+    }
 
-      for (const prop of selected) {
+    function updateScanProposalName(idx, val) {
+      if (state.scanProposals[idx]) {
+        state.scanProposals[idx].personName = val;
+      }
+    }
+
+    function applyPersonScanResults() {
+      const chosen = state.scanProposals.filter(p => p.checked && p.personName.trim());
+      if (chosen.length === 0) return;
+
+      saveUndoSnapshot('人物自動仕分けを元に戻しました');
+      let appliedCount = 0;
+
+      for (const prop of chosen) {
         const item = state.items.find(i => i.id === prop.itemId);
         if (!item) continue;
+        const pid = prop.type === 'existing'
+          ? prop.personId
+          : ensurePersonByName(prop.personName.trim(), prop.category);
+        if (!pid) continue;
         if (!Array.isArray(item.personIds)) item.personIds = [];
-        prop.existingPersonIds.forEach(pid => {
-          if (!item.personIds.includes(pid)) item.personIds.push(pid);
-        });
-        if (prop.newPersonName && prop.newPersonName.trim()) {
-          const pid = ensurePersonByName(prop.newPersonName.trim(), prop.newPersonCategory);
-          if (pid && !item.personIds.includes(pid)) item.personIds.push(pid);
+        if (!item.personIds.includes(pid)) {
+          item.personIds.push(pid);
+          item.isPersonFeature = true;
+          appliedCount++;
         }
-        item.isPersonFeature = true;
-        applied++;
       }
 
       saveState();
       closeModal('person-scan-modal');
       renderAll();
-      showUndoToast(`✨ ${applied}件のサイトを人物フォルダへ振り分けました`);
+      showUndoToast(`🌟 ${appliedCount}件の人物フォルダ分けを適用しました`);
     }
 
     // -----------------------------------------------------------------------
-    // リンク切れチェック（生存確認）＆クリーンアップ
+    // リンク生存チェックエンジン＆クリーンアップ
     // -----------------------------------------------------------------------
     async function checkUrlAlive(url) {
+      let parsed;
       try {
-        const res = await fetchWithTimeout(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`, 6000);
+        parsed = new URL(url);
+      } catch {
+        return { status: 'broken', detail: '無効なURL形式です' };
+      }
+
+      if (parsed.hostname.endsWith('.invalid') || parsed.hostname.endsWith('.example')) {
+        return { status: 'broken', detail: '存在しないドメインです' };
+      }
+
+      // 1) allorigins 経由でHTTPステータス確認
+      try {
+        const res = await fetchWithTimeout(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`, 6500);
         if (res.ok) {
           const data = await res.json();
           const code = data?.status?.http_code;
-          if (code >= 200 && code < 400) return { status: 'ok', detail: `正常 (HTTP ${code})` };
-          if (code === 404 || code === 410) return { status: 'broken', detail: `ページが見つかりません (HTTP ${code})` };
-          if (code === 403 || code === 429) return { status: 'uncertain', detail: `アクセス制限により要目視確認 (HTTP ${code})` };
-          if (code >= 500) return { status: 'broken', detail: `サーバーエラー (HTTP ${code})` };
+          if (code >= 200 && code < 400) {
+            return { status: 'ok', detail: `正常にアクセス可能 (HTTP ${code})` };
+          }
+          if (code === 404 || code === 410) {
+            return { status: 'broken', detail: `ページが見つかりません (HTTP ${code})` };
+          }
+          if (code === 401 || code === 403 || code === 429) {
+            return { status: 'uncertain', detail: `アクセス制限により要確認 (HTTP ${code})` };
+          }
+          if (code >= 500) {
+            return { status: 'uncertain', detail: `サーバーエラー (HTTP ${code})` };
+          }
+          if (code === 0 || !code) {
+            return { status: 'broken', detail: 'ドメインが存在しないか応答なし' };
+          }
         }
       } catch {}
 
+      // 2) no-cors フォールバック到達確認
       try {
-        await fetchWithTimeout(url, 4500);
-        return { status: 'ok', detail: '応答あり' };
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        await fetch(url, { mode: 'no-cors', signal: controller.signal });
+        clearTimeout(timer);
+        return { status: 'uncertain', detail: '応答あり（詳細ステータス未取得のため要確認）' };
       } catch {
-        // no-corsで最終生存確認
-        try {
-          const controller = new AbortController();
-          const t = setTimeout(() => controller.abort(), 4500);
-          await fetch(url, { mode: 'no-cors', signal: controller.signal });
-          clearTimeout(t);
-          return { status: 'ok', detail: 'サーバー応答を確認' };
-        } catch {
-          return { status: 'broken', detail: '接続不可（ドメイン消失または応答なし）' };
-        }
+        return { status: 'broken', detail: '接続できないかドメインが存在しません' };
       }
     }
 
@@ -2863,33 +3227,51 @@
 
     function updateBookmarkletCode() {
       const base = (document.getElementById('bookmarklet-base-url').value || '').trim().replace(/[?#].*$/, '');
-      const jsBody = `(function(){var u=location.href,t=document.title||'',m=function(s){var e=document.querySelector(s);return e?e.getAttribute('content')||'':''},d=m('meta[property="og:description"]')||m('meta[name="description"]'),i=m('meta[property="og:image"]')||m('meta[name="twitter:image"]');var p='add_url='+encodeURIComponent(u)+'&add_title='+encodeURIComponent(t)+'&add_desc='+encodeURIComponent(d.slice(0,220))+'&add_img='+encodeURIComponent(i);window.open(${JSON.stringify(base)}+'?'+p,'_blank');})();`;
+      const syncKeyParam = syncState.shelfId ? `&sync_key=${encodeURIComponent(syncState.shelfId)}` : '';
+      const jsBody = `(function(){var u=location.href,t=document.title||'',m=function(s){var e=document.querySelector(s);return e?e.getAttribute('content')||'':''},d=m('meta[property="og:description"]')||m('meta[name="description"]'),i=m('meta[property="og:image"]')||m('meta[name="twitter:image"]');var p='add_url='+encodeURIComponent(u)+'&add_title='+encodeURIComponent(t)+'&add_desc='+encodeURIComponent(d.slice(0,220))+'&add_img='+encodeURIComponent(i)+${JSON.stringify(syncKeyParam)};window.open(${JSON.stringify(base)}+'?'+p,'_blank');})();`;
       const code = 'javascript:' + jsBody;
       document.getElementById('bookmarklet-code-output').value = code;
       document.getElementById('bookmarklet-drag-link').setAttribute('href', code);
+      const note = document.getElementById('bookmarklet-sync-note');
+      if (note && syncState.shelfId) {
+        note.textContent = `☁️ 現在の本棚ID（${syncState.shelfId}）が自動で埋め込まれています`;
+        note.classList.remove('hidden');
+      }
     }
 
     function copyBookmarkletCode() {
-      const textarea = document.getElementById('bookmarklet-code-output');
-      textarea.select();
-      textarea.setSelectionRange(0, 99999);
+      const area = document.getElementById('bookmarklet-code-output');
+      if (!area) return;
+      area.select();
+      area.setSelectionRange(0, 99999);
       try {
         document.execCommand('copy');
         showToast('ブックマークレットのコードをコピーしました！', 'success');
       } catch {
-        showToast('テキスト欄を長押ししてコピーしてください', 'info');
+        showToast('テキストを長押ししてコピーしてください', 'info');
       }
     }
 
     function checkIncomingBookmarkletParams() {
       try {
         const sp = new URLSearchParams(location.search);
+        const incomingSyncKey = sanitizeShelfId(sp.get('sync_key') || '');
+        if (incomingSyncKey && incomingSyncKey !== syncState.shelfId) {
+          syncState.shelfId = incomingSyncKey;
+          localStorage.setItem(SYNC_KEY_STORAGE, incomingSyncKey);
+          syncState.enabled = true;
+          localStorage.setItem(SYNC_ENABLED_STORAGE, 'true');
+          if (window.TabShelfCloud) {
+            window.TabShelfCloud.connectShelf(incomingSyncKey, true);
+          }
+        }
         const url = normalizeUrlInput(sp.get('add_url') || sp.get('addUrl') || '');
         if (!url) return;
         const title = sp.get('add_title') || sp.get('addTitle') || smartExtractFromUrl(url).title;
         const memo = sp.get('add_desc') || sp.get('addDesc') || '';
         const rawImg = sp.get('add_img') || sp.get('addImg') || '';
         const image = isSuspiciousImageUrl(rawImg) ? '' : rawImg;
+        syncState.fromBookmarkletSession = true;
         openAddModal({ url, title, memo, image, fromBookmarklet: true });
       } catch (e) {
         console.error('Bookmarklet parse error:', e);
@@ -2898,7 +3280,7 @@
 
     function clearBookmarkletUrlParams() {
       try {
-        if (location.search.includes('add_url=') || location.search.includes('addUrl=')) {
+        if (location.search.includes('add_url=') || location.search.includes('addUrl=') || location.search.includes('sync_key=')) {
           history.replaceState(null, '', location.href.split('?')[0]);
         }
       } catch {}
@@ -3485,9 +3867,13 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       initTheme();
+      initShelfId();
       loadState();
       renderAll();
       checkIncomingBookmarkletParams();
+      if (window.TabShelfCloud && window.TabShelfCloud.init) {
+        window.TabShelfCloud.init();
+      }
     });
 
     // PWA Service Worker 登録（http/https環境のみ）
@@ -3496,6 +3882,164 @@
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
+  </script>
+
+  <!-- =====================================================================
+       Firebase クラウド自動同期モジュール（ESM / 未設定時は自動でローカル動作）
+       ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubscribeShelf = null;
+
+    function resolveFirebaseConfig() {
+      if (window.TABSHELF_FIREBASE_CONFIG && typeof window.TABSHELF_FIREBASE_CONFIG === 'object' && window.TABSHELF_FIREBASE_CONFIG.apiKey) {
+        return window.TABSHELF_FIREBASE_CONFIG;
+      }
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          const parsed = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          if (parsed && parsed.apiKey) return parsed;
+        } catch {}
+      }
+      return null;
+    }
+
+    function getAppId() {
+      return typeof __app_id !== 'undefined' && __app_id ? __app_id : 'tabshelf-app';
+    }
+
+    function getShelfDocRef(shelfId) {
+      return doc(db, 'artifacts', getAppId(), 'public', 'data', 'shelves', shelfId);
+    }
+
+    function mergeArraysByKey(localArr, remoteArr, keyFn) {
+      const map = new Map();
+      (remoteArr || []).forEach(x => map.set(keyFn(x), x));
+      (localArr || []).forEach(x => {
+        const k = keyFn(x);
+        if (!map.has(k)) map.set(k, x);
+      });
+      return Array.from(map.values());
+    }
+
+    async function pushNow() {
+      if (!db || !currentUser || !syncState.enabled || !syncState.shelfId) return;
+      try {
+        updateSyncStatusUI('syncing');
+        const ref = getShelfDocRef(syncState.shelfId);
+        const payload = {
+          items: state.items,
+          folders: state.folders,
+          people: state.people,
+          rules: state.rules,
+          settings: state.settings,
+          updatedAt: state.updatedAt || Date.now(),
+        };
+        await setDoc(ref, payload, { merge: true });
+        syncState.lastSyncedAt = Date.now();
+        updateSyncStatusUI('synced');
+      } catch (e) {
+        console.error('Cloud push error:', e);
+        updateSyncStatusUI('error', '保存エラー');
+      }
+    }
+
+    async function connectShelf(shelfId, shouldMerge = false) {
+      if (!db || !currentUser || !syncState.enabled) return;
+      if (unsubscribeShelf) {
+        unsubscribeShelf();
+        unsubscribeShelf = null;
+      }
+      updateSyncStatusUI('connecting');
+      const ref = getShelfDocRef(shelfId);
+
+      try {
+        if (shouldMerge) {
+          const snap = await getDoc(ref);
+          if (snap.exists()) {
+            const remote = snap.data();
+            // ローカルのサンプルのみ状態ならリモートを優先、そうでなければ安全にマージ
+            const isLocalOnlySample = state.items.every(i => String(i.id || '').startsWith('sample_'));
+            if (isLocalOnlySample && Array.isArray(remote.items) && remote.items.length > 0) {
+              mergeRemotePayloadSafely({ ...remote, updatedAt: Date.now() });
+            } else {
+              state.items = mergeArraysByKey(state.items, remote.items, i => i.url || i.id);
+              state.folders = mergeArraysByKey(state.folders, remote.folders, f => f.id);
+              state.people = mergeArraysByKey(state.people, remote.people, p => p.name);
+              state.rules = mergeArraysByKey(state.rules, remote.rules, r => r.keyword);
+              state.updatedAt = Date.now();
+              saveState({ skipCloud: true });
+              renderAll();
+              await pushNow();
+            }
+          } else {
+            await pushNow();
+          }
+        }
+
+        unsubscribeShelf = onSnapshot(
+          ref,
+          (snap) => {
+            if (snap.exists()) {
+              mergeRemotePayloadSafely(snap.data());
+            }
+            syncState.lastSyncedAt = Date.now();
+            updateSyncStatusUI('synced');
+          },
+          (err) => {
+            console.error('Firestore onSnapshot error:', err);
+            updateSyncStatusUI('error', '権限または通信エラー');
+          }
+        );
+      } catch (e) {
+        console.error('connectShelf error:', e);
+        updateSyncStatusUI('error', '接続失敗');
+      }
+    }
+
+    function disconnect() {
+      if (unsubscribeShelf) {
+        unsubscribeShelf();
+        unsubscribeShelf = null;
+      }
+    }
+
+    async function init() {
+      const config = resolveFirebaseConfig();
+      if (!config) {
+        updateSyncStatusUI('local', 'Firebase未設定');
+        return;
+      }
+      if (!syncState.enabled) {
+        updateSyncStatusUI('off', '手動でオフ');
+        return;
+      }
+      try {
+        updateSyncStatusUI('connecting');
+        const app = initializeApp(config);
+        db = getFirestore(app);
+        auth = getAuth(app);
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+        await connectShelf(syncState.shelfId, true);
+      } catch (e) {
+        console.error('Firebase init fallback to local:', e);
+        updateSyncStatusUI('local', 'ローカル動作中');
+      }
+    }
+
+    window.TabShelfCloud = { init, connectShelf, pushNow, disconnect };
   </script>
 </body>
 </html>
